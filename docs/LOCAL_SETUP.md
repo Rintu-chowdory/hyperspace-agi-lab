@@ -57,6 +57,15 @@ Exports create a new owner-only file (mode 600 on POSIX) and refuse to overwrite
 
 Memory operations are explicit. The system does not automatically collect conversations, read unrelated files, inject stored text into model prompts, or execute memory contents. Store only information you intentionally choose to save.
 
+
+## Read-only planning
+
+Create a plan for a goal with the local model:
+
+    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.plan_cli --goal "Build a local research dashboard" --model qwen2.5:0.5b --max-tokens 384
+
+Add `--memory-id 1` (repeatable) only for memories you explicitly want included. Add `--json` to print the validated plan as JSON. The planner accepts 1–8 tasks and bounded text fields, rejects malformed output, and labels the result as a proposal. It never executes shell commands, writes files, or performs network actions. Model output remains untrusted and requires human review.
+
 ## Resource limits
 
 - Prompt: 12,000 characters maximum

@@ -40,3 +40,12 @@
 - Residential proxy, relay, or bandwidth sharing.
 - Autonomous shell access or self-modifying code.
 - Cloud API keys, paid services, wallets, staking, or token incentives.
+
+
+## Stage 4 — Read-only planning (implemented)
+
+- [x] Generate a goal-focused plan with the local Ollama model.
+- [x] Validate JSON structure, task count, and bounded fields.
+- [x] Allow only explicitly selected memory IDs.
+- [x] Keep planning proposal-only: no command execution, file writes, or external actions.
+- [ ] Evaluate plan quality across a small, documented set of research goals.

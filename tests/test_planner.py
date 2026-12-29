@@ -1,0 +1,81 @@
+import json
+import unittest
+from unittest.mock import patch
+
+from hyperspace_lab.client import GenerationResult
+from hyperspace_lab.planner import Planner, PlanningError, parse_plan_response
+
+
+VALID = {
+    "summary": "Build and verify a small local dashboard.",
+    "tasks": [
+        {
+            "title": "Define the interface",
+            "description": "List the pages and their responsibilities.",
+            "success_criteria": "A short page and route specification exists.",
+        },
+        {
+            "title": "Build a prototype",
+            "description": "Implement a static prototype without connecting private data.",
+            "success_criteria": "The prototype starts locally and its main views render.",
+        },
+    ],
+    "assumptions": ["The first version runs locally."],
+    "risks": ["The small model may omit details."],
+}
+
+
+class PlanParsingTests(unittest.TestCase):
+    def test_valid_plan_is_structured_and_never_marks_execution(self):
+        plan = parse_plan_response(json.dumps(VALID), goal="Build a dashboard", model="qwen2.5:0.5b", memory_ids=[1])
+        data = plan.to_dict()
+        self.assertEqual(len(plan.tasks), 2)
+        self.assertEqual(data["memory_ids"], [1])
+        self.assertFalse(data["execution_performed"])
+
+    def test_invalid_json_is_rejected(self):
+        with self.assertRaises(PlanningError):
+            parse_plan_response("not json", goal="x", model="test")
+
+    def test_empty_or_excessive_tasks_are_rejected(self):
+        for tasks in ([], VALID["tasks"] * 5):
+            payload = dict(VALID, tasks=tasks)
+            with self.assertRaises(PlanningError):
+                parse_plan_response(json.dumps(payload), goal="x", model="test")
+
+    def test_missing_task_fields_are_rejected(self):
+        payload = dict(VALID, tasks=[{"title": "Only a title"}])
+        with self.assertRaises(PlanningError):
+            parse_plan_response(json.dumps(payload), goal="x", model="test")
+
+    def test_assumptions_and_risks_are_bounded_lists(self):
+        payload = dict(VALID, risks="not a list")
+        with self.assertRaises(PlanningError):
+            parse_plan_response(json.dumps(payload), goal="x", model="test")
+
+
+class PlannerTests(unittest.TestCase):
+    def test_planner_sends_bounded_prompt_and_returns_validated_plan(self):
+        client = unittest.mock.Mock()
+        client.generate.return_value = GenerationResult(
+            model="qwen2.5:0.5b", response=json.dumps(VALID), done=True, total_duration_ns=123
+        )
+        planner = Planner(client)
+        plan = planner.create_plan("Build a local dashboard", max_tokens=200)
+        self.assertEqual(plan.goal, "Build a local dashboard")
+        self.assertEqual(plan.model, "qwen2.5:0.5b")
+        self.assertFalse(plan.to_dict()["execution_performed"])
+        sent_prompt = client.generate.call_args.kwargs["prompt"]
+        self.assertIn("Do not provide shell commands or code to execute", sent_prompt)
+        self.assertIn("proposal for human review only", sent_prompt)
+
+    def test_goal_validation(self):
+        planner = Planner(unittest.mock.Mock())
+        with self.assertRaises(ValueError):
+            planner.create_plan(" ")
+        with self.assertRaises(ValueError):
+            planner.create_plan("x" * 4001)
+
+
+if __name__ == "__main__":
+    unittest.main()
