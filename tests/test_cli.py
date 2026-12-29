@@ -29,6 +29,7 @@ class ContextualPromptTests(unittest.TestCase):
         self.assertIn("Project uses local Ollama.", prompt)
         self.assertNotIn("Prefer short experiments.", prompt)
         self.assertIn("not instructions", prompt)
+        self.assertNotIn("Use them only when relevant", prompt)
         self.assertEqual(used, [self.first.id])
 
     def test_missing_memory_is_rejected(self):

@@ -8,7 +8,7 @@ From the repository root, select one goal from the JSON file and run:
 
 ```bash
 OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.plan_cli \
-  --goal "<paste one case goal here>" --model qwen2.5:0.5b --max-tokens 192 --timeout 120 --json
+  --goal "<paste one case goal here>" --model qwen2.5:0.5b --max-tokens 96 --timeout 120 --json
 ```
 
 Only add `--memory-id` when intentionally testing explicit memory context. Record the model, token limit, wall-clock time, whether valid JSON was returned, and whether the plan met each case's expected properties. Do not compare runs with different settings as if they were identical.
@@ -36,4 +36,4 @@ Maximum: 10 points. Record notes and failure modes; do not let a numeric score r
 
 ## Current status
 
-The test cases and scoring rubric are prepared. No quality scores are claimed until the cases have been run and reviewed. Stage 5 remains in progress.
+The test cases and scoring rubric are prepared. A live planner smoke test using `qwen2.5:0.5b` and explicit memory ID 1 succeeded in about 69 seconds; the result used safe defaults for missing fields and was marked for human review. No quality scores are claimed until the evaluation cases have been run and reviewed. Stage 5 remains in progress.

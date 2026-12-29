@@ -33,6 +33,28 @@ class PlanParsingTests(unittest.TestCase):
         self.assertEqual(data["memory_ids"], [1])
         self.assertFalse(data["execution_performed"])
 
+
+    def test_compact_labeled_response_is_accepted_for_small_models(self):
+        response = (
+            "SUMMARY: Local dashboard prototype\n"
+            "TASK: Define dashboard views\n"
+            "DESCRIPTION: List pages and data needs\n"
+            "SUCCESS: View specification is reviewed\n"
+            "ASSUMPTIONS: none\nRISKS: none"
+        )
+        plan = parse_plan_response(response, goal="Build dashboard", model="qwen2.5:0.5b")
+        self.assertEqual(plan.tasks[0].title, "Define dashboard views")
+        self.assertEqual(plan.assumptions, ())
+        self.assertEqual(plan.risks, ())
+
+
+    def test_partial_labeled_response_uses_safe_defaults(self):
+        response = "SUMMARY: Build a local dashboard\nTASK: Create dashboard\nSUCCESS: Dashboard successfully created"
+        plan = parse_plan_response(response, goal="Build dashboard", model="qwen2.5:0.5b")
+        self.assertEqual(plan.tasks[0].success_criteria, "A human verifies the proposed result.")
+        self.assertIn("Some plan fields used safe defaults.", plan.assumptions)
+        self.assertIn("Review the model output before acting.", plan.risks)
+
     def test_invalid_json_is_rejected(self):
         with self.assertRaises(PlanningError):
             parse_plan_response("not json", goal="x", model="test")
@@ -66,9 +88,13 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(plan.model, "qwen2.5:0.5b")
         self.assertFalse(plan.to_dict()["execution_performed"])
         sent_prompt = client.generate.call_args.kwargs["prompt"]
-        self.assertIn("Do not provide shell commands or code to execute", sent_prompt)
-        self.assertIn("proposal for human review only", sent_prompt)
-        self.assertTrue(client.generate.call_args.kwargs["json_mode"])
+        self.assertIn("Do not include code, commands, or claims", sent_prompt)
+        self.assertIn("EXACTLY these six labeled lines", sent_prompt)
+        self.assertIn("no JSON or Markdown", sent_prompt)
+        self.assertFalse(client.generate.call_args.kwargs.get("json_mode", False))
+        self.assertEqual(client.generate.call_args.kwargs["num_ctx"], 1024)
+        self.assertEqual(client.generate.call_args.kwargs["num_batch"], 64)
+        self.assertEqual(client.generate.call_args.kwargs["num_thread"], 2)
 
     def test_goal_validation(self):
         planner = Planner(unittest.mock.Mock())

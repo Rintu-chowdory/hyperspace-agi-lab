@@ -80,6 +80,18 @@ class OllamaClientTests(unittest.TestCase):
         body = json.loads(fake.request.data.decode("utf-8"))
         self.assertEqual(body["format"], "json")
 
+
+    def test_generation_accepts_bounded_cpu_options(self):
+        fake = FakeOpener({"model": "qwen2.5:0.5b", "response": "OK", "done": True})
+        with patch("hyperspace_lab.client.urllib.request.build_opener", return_value=fake):
+            OllamaClient("127.0.0.1:11434").generate(
+                "hello", num_ctx=1024, num_batch=64, num_thread=2
+            )
+        body = json.loads(fake.request.data.decode("utf-8"))
+        self.assertEqual(body["options"]["num_ctx"], 1024)
+        self.assertEqual(body["options"]["num_batch"], 64)
+        self.assertEqual(body["options"]["num_thread"], 2)
+
     def test_generation_validates_input(self):
         client = OllamaClient()
         with self.assertRaises(ValueError):

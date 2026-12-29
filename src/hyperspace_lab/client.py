@@ -158,6 +158,9 @@ class OllamaClient:
         max_tokens: int = 256,
         temperature: float = 0.2,
         json_mode: bool = False,
+        num_ctx: int | None = None,
+        num_batch: int | None = None,
+        num_thread: int | None = None,
     ) -> GenerationResult:
         """Generate one non-streaming response from a local model."""
         if not isinstance(prompt, str) or not prompt.strip():
@@ -184,6 +187,15 @@ class OllamaClient:
             raise ValueError("json_mode must be a boolean.")
         if json_mode:
             body["format"] = "json"
+        for name, value, minimum, maximum in (
+            ("num_ctx", num_ctx, 128, 32768),
+            ("num_batch", num_batch, 1, 2048),
+            ("num_thread", num_thread, 1, 256),
+        ):
+            if value is not None:
+                if not isinstance(value, int) or not minimum <= value <= maximum:
+                    raise ValueError(f"{name} must be between {minimum} and {maximum}.")
+                body["options"][name] = value
         request = urllib.request.Request(
             f"{self.base_url}/api/generate",
             data=json.dumps(body).encode("utf-8"),

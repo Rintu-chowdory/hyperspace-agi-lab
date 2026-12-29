@@ -44,7 +44,7 @@
 
 ## Stage 4 — Read-only planning (implemented)
 
-- [x] Generate a goal-focused plan with the local Ollama model.
+- [x] Generate a goal-focused plan with the local Ollama model; live smoke-tested with qwen2.5:0.5b.
 - [x] Validate JSON structure, task count, and bounded fields.
 - [x] Allow only explicitly selected memory IDs.
 - [x] Keep planning proposal-only: no command execution, file writes, or external actions.

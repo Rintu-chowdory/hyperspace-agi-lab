@@ -62,9 +62,9 @@ Memory operations are explicit. The system does not automatically collect conver
 
 Create a plan for a goal with the local model:
 
-    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.plan_cli --goal "Build a local research dashboard" --model qwen2.5:0.5b --max-tokens 384
+    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.plan_cli --goal "Build a local research dashboard" --model qwen2.5:0.5b --max-tokens 96
 
-Add `--memory-id 1` (repeatable) only for memories you explicitly want included. Add `--json` to print the validated plan as JSON. The planner accepts 1–8 tasks and bounded text fields, rejects malformed output, and labels the result as a proposal. It never executes shell commands, writes files, or performs network actions. Model output remains untrusted and requires human review.
+Add `--memory-id 1` (repeatable) only for memories you explicitly want included. Add `--json` to print the validated plan as JSON. The planner uses a compact labeled response for small local models, converts it into a validated structured plan, and applies CPU-friendly context/batch/thread limits. Incomplete model fields receive explicit safe defaults and a review warning; unsupported responses are rejected. It never executes shell commands, writes files, or performs network actions. Model output remains untrusted and requires human review.
 
 ## Resource limits
 
