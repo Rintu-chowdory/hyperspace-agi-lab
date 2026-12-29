@@ -21,11 +21,21 @@ A local-first research project exploring practical building blocks of general-pu
 4. **Research runner** — runs bounded experiments and records evaluation results.
 5. **Safety layer** — denies privileged or destructive operations and requires user approval before any side effect.
 
-See docs/ARCHITECTURE.md and docs/ROADMAP.md.
+See docs/ARCHITECTURE.md, docs/ROADMAP.md, and docs/LOCAL_SETUP.md.
 
 ## Current status
 
-**Stage 0 — repository scaffold.** Documentation and project boundaries are established. The inference adapter, memory system, planner, and experiment runner have not yet been implemented.
+**Stage 1 complete; Stage 2 implemented and unit-tested.** The Ollama adapter and minimal CLI are implemented. The live inference smoke test is still pending. The memory system, planner, and experiment runner have not yet been implemented.
+
+## Run the offline tests
+
+    PYTHONPATH=src python3 -m unittest discover -s tests -v
+
+## Run one bounded local prompt
+
+    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab --prompt "Explain what a hypothesis is in machine learning." --model qwen2.5:0.5b --max-tokens 96
+
+See docs/LOCAL_SETUP.md for endpoint restrictions and resource limits.
 
 ## Upstream research
 
@@ -33,7 +43,7 @@ This project studies ideas and published materials from HyperspaceAI/agi (https:
 
 ## Development environment
 
-The initial target is a Linux computer with Python 3 and a locally running Ollama service. The first implementation will avoid GPU-only dependencies and cloud API requirements.
+The initial target is a Linux computer with Python 3 and a locally running Ollama service. The first implementation avoids GPU-only dependencies and cloud API requirements.
 
 ## Responsible research
 

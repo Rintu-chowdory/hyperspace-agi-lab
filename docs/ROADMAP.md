@@ -6,15 +6,16 @@
 - [x] Exclude credentials, databases, models, and generated artifacts from Git.
 
 ## Stage 1 — Environment inspection
-- [ ] Detect Python version and available resources.
-- [ ] Check whether the local Ollama endpoint is reachable.
-- [ ] List local model identifiers without starting or changing services.
-- [ ] Record a baseline report without personal or secret data.
+- [x] Detect Python version and available resources.
+- [x] Check whether the local Ollama endpoint is reachable.
+- [x] List local model identifiers without starting or changing services.
+- [x] Record a baseline report without personal or secret data.
 
 ## Stage 2 — Minimal inference adapter
-- [ ] Implement a small Ollama client with timeouts and bounded outputs.
-- [ ] Add offline unit tests using mocked responses.
-- [ ] Never silently access remote model providers.
+- [x] Implement a small Ollama client with timeouts and bounded outputs.
+- [x] Add offline unit tests using mocked responses.
+- [x] Refuse non-local endpoints and avoid cloud fallback.
+- [ ] Run a live inference smoke test after reviewing resource impact.
 
 ## Stage 3 — Explicit local memory
 - [ ] Implement SQLite schema and migration.
