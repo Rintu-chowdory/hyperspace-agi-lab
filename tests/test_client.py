@@ -68,8 +68,17 @@ class OllamaClientTests(unittest.TestCase):
         self.assertEqual(fake.request.full_url, "http://127.0.0.1:11434/api/generate")
         body = json.loads(fake.request.data.decode("utf-8"))
         self.assertFalse(body["stream"])
+        self.assertNotIn("format", body)
         self.assertEqual(body["options"]["num_predict"], 64)
         self.assertLessEqual(fake.timeout, 120)
+
+
+    def test_json_mode_requests_ollama_json_format(self):
+        fake = FakeOpener({"model": "qwen2.5:0.5b", "response": "{}", "done": True})
+        with patch("hyperspace_lab.client.urllib.request.build_opener", return_value=fake):
+            OllamaClient("127.0.0.1:11434").generate("Return JSON", json_mode=True)
+        body = json.loads(fake.request.data.decode("utf-8"))
+        self.assertEqual(body["format"], "json")
 
     def test_generation_validates_input(self):
         client = OllamaClient()

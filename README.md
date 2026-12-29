@@ -41,7 +41,7 @@ To explicitly add saved memory #1 to a single inference request, append `--memor
 
     OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.plan_cli --goal "Build a local research dashboard" --model qwen2.5:0.5b --max-tokens 384
 
-Include selected memory only by repeating `--memory-id`, and add `--json` for machine-readable output. Plans are validated proposals: the planner does not run commands, edit files, or take external actions. Review every plan before acting on it.
+Include selected memory only by repeating `--memory-id`, and add `--json` for machine-readable output. Plans are validated proposals: the planner does not run commands, edit files, or take external actions. Review every plan before acting on it. See [the planner evaluation protocol](docs/PLANNER_EVALUATION.md) for repeatable test cases and a human scoring rubric.
 
 ## Manage local memory
 

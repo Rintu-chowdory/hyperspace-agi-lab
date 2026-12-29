@@ -157,6 +157,7 @@ class OllamaClient:
         model: str = DEFAULT_MODEL,
         max_tokens: int = 256,
         temperature: float = 0.2,
+        json_mode: bool = False,
     ) -> GenerationResult:
         """Generate one non-streaming response from a local model."""
         if not isinstance(prompt, str) or not prompt.strip():
@@ -179,6 +180,10 @@ class OllamaClient:
                 "temperature": float(temperature),
             },
         }
+        if not isinstance(json_mode, bool):
+            raise ValueError("json_mode must be a boolean.")
+        if json_mode:
+            body["format"] = "json"
         request = urllib.request.Request(
             f"{self.base_url}/api/generate",
             data=json.dumps(body).encode("utf-8"),

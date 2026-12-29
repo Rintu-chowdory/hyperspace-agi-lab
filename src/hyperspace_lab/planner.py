@@ -145,7 +145,8 @@ class Planner:
         prompt = (
             "You are a cautious project planning assistant. Produce a practical, "
             "small plan for the user's goal. Return ONLY one valid JSON object, "
-            "without Markdown fences or extra text, using exactly this structure: "
+            "without Markdown fences or extra text. The API is enforcing JSON mode; "
+            "keep the object compact and complete. Use this structure: "
             '{"summary":"...","tasks":[{"title":"...","description":"...",'
             '"success_criteria":"..."}],"assumptions":[],"risks":[]}. '
             f"Use 1 to {MAX_PLAN_TASKS} ordered tasks. Keep each task actionable and "
@@ -159,6 +160,7 @@ class Planner:
             model=model,
             max_tokens=max_tokens,
             temperature=temperature,
+            json_mode=True,
         )
         return parse_plan_response(
             result.response,

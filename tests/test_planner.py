@@ -68,6 +68,7 @@ class PlannerTests(unittest.TestCase):
         sent_prompt = client.generate.call_args.kwargs["prompt"]
         self.assertIn("Do not provide shell commands or code to execute", sent_prompt)
         self.assertIn("proposal for human review only", sent_prompt)
+        self.assertTrue(client.generate.call_args.kwargs["json_mode"])
 
     def test_goal_validation(self):
         planner = Planner(unittest.mock.Mock())

@@ -31,7 +31,7 @@
 - [ ] Do not implement arbitrary shell or code execution.
 
 ## Stage 5 — Research and evaluation
-- [ ] Add small, repeatable reasoning and planning tasks.
+- [x] Add small, repeatable planning cases and a human scoring rubric.
 - [ ] Track accuracy, latency, resource use, and failure cases.
 - [ ] Compare model configurations without claiming AGI.
 
@@ -48,4 +48,5 @@
 - [x] Validate JSON structure, task count, and bounded fields.
 - [x] Allow only explicitly selected memory IDs.
 - [x] Keep planning proposal-only: no command execution, file writes, or external actions.
-- [ ] Evaluate plan quality across a small, documented set of research goals.
+- [x] Define a small documented evaluation set and human scoring protocol (`experiments/planner_cases.json`, `docs/PLANNER_EVALUATION.md`).
+- [ ] Run and review the evaluation cases on the local model.
