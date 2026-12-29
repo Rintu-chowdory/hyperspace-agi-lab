@@ -65,3 +65,38 @@
 - Human review annotations in browser `localStorage` are not automatically attached to server-side evidence. Users can inspect those scores separately in the evaluation dashboard.
 - Summaries are descriptive and deterministic; they do not decide whether a hypothesis is true. Interpretation remains a human responsibility.
 - The local API remains loopback-only and unauthenticated; do not expose it outside the local machine.
+
+
+## Stage 12C — Memory-informed experiment suggestions
+
+**Status:** Implemented; automated regression tests and static checks passed.
+
+### Delivered
+
+- Added a deterministic suggestion engine that uses only memory IDs explicitly selected in the request and one existing research goal.
+- Added `POST /api/research/suggestions`, validating the goal, 1–10 unique positive memory IDs, and existence of every selected memory.
+- Returns up to five reviewable suggestions with a draft hypothesis, bounded test method, selected-memory excerpt, rationale, matched lexical terms, potential gap, and transparent lexical-overlap points.
+- Added dashboard controls to select a research goal and saved memories, request suggestions, inspect their supporting context and limitations, and separately approve registration.
+- Approval creates a `planned` experiment record only. Suggestions are not persisted by the suggestion endpoint; no model inference, experiment execution, external access, memory injection, or evaluation-report modification occurs.
+
+### Interpretation and boundaries
+
+- Ranking is deterministic lexical overlap, not semantic similarity, probability, relevance confidence, or evidence of truth.
+- The suggested hypothesis is a question to test, not a conclusion. A human must review the supporting excerpt, method, and possible gap.
+- Only explicitly selected memory IDs are read. Memory text is treated as untrusted reference data and is never executed or treated as instructions.
+- Existing experiment text is compared lexically to flag a possible coverage gap; this cannot establish that an experiment has or has not adequately tested a question.
+- No inference was run. No local memory, goal, experiment, or evidence records were created during tests.
+
+### Validation
+
+- Full regression suite: 97/97 tests passed.
+- New tests cover bounded deterministic suggestions, lexical explanation, explicit memory selection, invalid/missing IDs, and proof that suggestions do not create experiment records.
+- `node --check web/assets/app.js` and `git diff --check` passed.
+- Isolated live API smoke test returned a suggestion for an explicitly selected memory and confirmed that no experiment record was created.
+- Chrome headless loaded the research dashboard and rendered the explicit memory selector; full click-through browser interaction remains a follow-up check.
+
+### Limitations
+
+- Suggestions are template-based and may be generic; they do not use semantic embeddings or an LLM.
+- The heuristic can miss relevant memories with different wording and can surface irrelevant lexical matches.
+- User approval is required before a suggestion is registered; registered experiments remain planned until a user separately changes their status and records an outcome.

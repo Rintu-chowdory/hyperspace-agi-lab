@@ -214,6 +214,28 @@ class APITests(unittest.TestCase):
                 self.assertEqual(caught.exception.code, 400)
                 caught.exception.close()
 
+    def test_memory_informed_suggestions_are_read_only_and_use_explicit_memory_ids(self):
+        _, goal = self.post_json("/api/research/goals", {"title": "Improve test memory reliability", "description": "Research planner tests"})
+        status, result = self.post_json("/api/research/suggestions", {"goal_id": goal["id"], "memory_ids": [self.memory.id]})
+        self.assertEqual(status, 200)
+        self.assertEqual(result["selected_memory_ids"], [self.memory.id])
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["suggestions"][0]["supporting_memory"]["id"], self.memory.id)
+        self.assertEqual(self.store.list_entries()[0].id, self.memory.id)
+        _, experiments = self.get_json(f"/api/research/experiments?goal_id={goal['id']}")
+        self.assertEqual(experiments["count"], 0)
+
+    def test_memory_informed_suggestions_reject_invalid_or_unselected_memories(self):
+        _, goal = self.post_json("/api/research/goals", {"title": "Suggestion validation"})
+        for payload in ({"goal_id": goal["id"], "memory_ids": []},
+                        {"goal_id": goal["id"], "memory_ids": [999]},
+                        {"goal_id": goal["id"], "memory_ids": [self.memory.id, self.memory.id]},
+                        {"goal_id": 999, "memory_ids": [self.memory.id]}):
+            status, _, body = self.request("POST", "/api/research/suggestions",
+                json.dumps(payload).encode(), {"Content-Type": "application/json"})
+            self.assertIn(status, (400, 404))
+            self.assertIn("error", body)
+
     def test_research_goal_and_experiment_api_flow(self):
         status, goal = self.post_json("/api/research/goals", {
             "title": "Improve planner reliability", "description": "Track offline evidence."

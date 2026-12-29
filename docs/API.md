@@ -137,6 +137,7 @@ Research goals and experiment metadata are stored in the same private SQLite dat
 | PUT | /api/research/goals/{id}/status | Update a goal status with an optimistic concurrency token |
 | GET | /api/research/experiments?goal_id=&limit=&offset= | List experiments, optionally filtered by goal |
 | POST | /api/research/experiments | Register an experiment linked to an existing goal |
+| POST | /api/research/suggestions | Propose up to five experiment ideas using an explicitly selected goal and memory IDs; read-only |
 | PUT | /api/research/experiments/{id}/status | Update status, outcome, and notes with an optimistic concurrency token |
 
 Goal statuses: `active`, `paused`, `completed`, `archived`. Experiment statuses: `planned`, `running`, `completed`, `cancelled`. Titles, descriptions, hypotheses, methods, and notes have explicit length bounds. Unknown JSON fields and duplicate query parameters are rejected. Stale updates return HTTP 409.
@@ -174,3 +175,16 @@ POST body example:
 A report must already exist in the configured local results directory. Case IDs must be present in that report. A report can be linked only once to a given experiment; a second link returns HTTP 409. Evidence links are stored in SQLite. GET summaries are computed from the current redacted report when requested and include selected-case counts, valid/failed outcomes, exact-phrase check counts, report-embedded human-scored counts, mean wall duration, and distinct quality flags. Missing/deleted reports are identified as unavailable rather than silently discarded.
 
 These are descriptive report aggregates, not semantic assessments. Exact-phrase checks are not semantic validation. Human scores saved in browser-local storage are not included; only scores embedded in the evaluation report are counted. The underlying evaluation report is never changed by linking evidence.
+
+
+## Memory-informed experiment suggestions (Stage 12C)
+
+`POST /api/research/suggestions` accepts exactly `goal_id` and `memory_ids`. The goal must exist; callers must explicitly select 1–10 existing memory IDs, without duplicates. The endpoint returns up to five draft suggestions, each with a hypothesis, bounded method, selected-memory excerpt, rationale, potential gap, matched lexical terms, and a transparent lexical-overlap score. It uses no model inference and does not persist a suggestion or modify memories, goals, experiments, or evidence.
+
+Example (replace IDs with values returned by the local API):
+
+    curl -X POST http://127.0.0.1:8766/api/research/suggestions \
+      -H 'Content-Type: application/json' \
+      -d '{"goal_id":1,"memory_ids":[1]}'
+
+The dashboard separately asks for confirmation before registering a suggestion. Registration creates a `planned` experiment record only; it does not run it. The ranking is lexical overlap, not semantic similarity, probability, or proof that a saved observation is true. Saved memory text is treated as reference data, not instructions. The API remains loopback-only.

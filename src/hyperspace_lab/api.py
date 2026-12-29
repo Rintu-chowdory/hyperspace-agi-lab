@@ -14,6 +14,7 @@ from .client import DEFAULT_MODEL, OllamaClient, OllamaError
 from .memory import MemoryErrorBase, MemoryStore
 from .planner import Planner, PlanningError
 from .research import ResearchConflict, ResearchError, ResearchStore
+from .suggestions import suggest_experiments
 
 MAX_REQUEST_BYTES = 16 * 1024
 MAX_SEARCH_CHARS = 120
@@ -444,6 +445,41 @@ def make_handler(
                 return
 
             path = urlsplit(self.path).path
+            if path == "/api/research/suggestions":
+                try:
+                    payload = self._read_body()
+                    if set(payload) != {"goal_id", "memory_ids"}:
+                        raise APIRequestError("goal_id and memory_ids are required; no other fields are supported.")
+                    goal_id = payload["goal_id"]
+                    memory_ids = payload["memory_ids"]
+                    if isinstance(goal_id, bool) or not isinstance(goal_id, int) or goal_id < 1:
+                        raise APIRequestError("goal_id must be a positive integer.")
+                    if not isinstance(memory_ids, list) or not 1 <= len(memory_ids) <= 10 or any(
+                        isinstance(item, bool) or not isinstance(item, int) or item < 1 for item in memory_ids
+                    ):
+                        raise APIRequestError("memory_ids must contain between 1 and 10 positive integer IDs.")
+                    if len(memory_ids) != len(set(memory_ids)):
+                        raise APIRequestError("memory_ids must not contain duplicates.")
+                    goal = research.get_goal(goal_id)
+                    if goal is None:
+                        self._error(404, "goal_not_found", "Research goal not found.")
+                        return
+                    selected_memories = []
+                    for memory_id in memory_ids:
+                        entry = store.get(memory_id)
+                        if entry is None:
+                            raise APIRequestError(f"Selected memory ID {memory_id} does not exist.")
+                        selected_memories.append(entry.to_dict())
+                    existing = research.list_experiments(goal_id=goal_id, limit=100)
+                    result = suggest_experiments(goal, selected_memories, existing)
+                except APIRequestError as exc:
+                    self._error(400, "invalid_request", str(exc))
+                    return
+                except (TypeError, ValueError) as exc:
+                    self._error(400, "invalid_request", str(exc))
+                    return
+                self._send(200, result)
+                return
             if path == "/api/research/goals":
                 try:
                     payload = self._read_body()

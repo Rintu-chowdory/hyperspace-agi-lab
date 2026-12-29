@@ -48,11 +48,22 @@
         <div id="plan-result" class="panel result-panel" hidden></div>
       </section>
       <section class="view" id="view-research">
-        <div class="page-intro"><div class="eyebrow">STAGE 12B / EVIDENCE-LINKED RESEARCH</div><h2>Research goals & experiments</h2><p>Record hypotheses and link selected cases from existing local evaluation reports. Summaries are computed from redacted report evidence, not generated claims.</p></div>
+        <div class="page-intro"><div class="eyebrow">STAGE 12C / MEMORY-INFORMED RESEARCH</div><h2>Research goals & experiments</h2><p>Record hypotheses, link selected cases from local evaluation reports, and request experiment suggestions from explicitly selected saved memories. All summaries remain reviewable and bounded.</p></div>
         <div class="research-grid">
           <form id="research-goal-form" class="panel planner-form"><h3>Create research goal</h3><label for="research-goal-title">Goal title</label><input id="research-goal-title" maxlength="160" required placeholder="Improve planner reliability"><label for="research-goal-description">Description</label><textarea id="research-goal-description" maxlength="4000" placeholder="What should be learned or improved?"></textarea><button class="primary-button" type="submit">Save research goal</button></form>
           <form id="research-experiment-form" class="panel planner-form"><h3>Register an experiment</h3><label for="research-experiment-goal">Linked research goal</label><select id="research-experiment-goal" required><option value="">Load a goal first</option></select><label for="research-experiment-title">Experiment title</label><input id="research-experiment-title" maxlength="160" required placeholder="Compare compact prompt variants"><label for="research-experiment-hypothesis">Hypothesis</label><textarea id="research-experiment-hypothesis" maxlength="4000" required placeholder="A shorter prompt may reduce malformed outputs."></textarea><label for="research-experiment-method">Method</label><textarea id="research-experiment-method" maxlength="4000" placeholder="Describe a bounded, reviewable test."></textarea><button class="primary-button" type="submit">Register experiment</button></form>
         </div>
+        <section class="panel comparison-panel" id="memory-suggestions-panel">
+          <div class="section-heading"><div><div class="eyebrow">STAGE 12C / HUMAN-APPROVED IDEAS</div><h3>Memory-informed experiment suggestions</h3></div></div>
+          <p class="result-meta">Select saved memories explicitly, then request deterministic suggestions for one research goal. Suggestions are not saved or executed. You approve each registration separately.</p>
+          <form id="memory-suggestions-form" class="planner-form">
+            <label for="suggestion-goal">Research goal</label><select id="suggestion-goal" required><option value="">Load a goal first</option></select>
+            <label>Explicitly selected saved memories <span class="label-hint">Only checked memories are considered</span></label>
+            <div id="suggestion-memory-options" class="memory-options">Loading saved memories…</div>
+            <button class="primary-button" type="submit">Suggest experiments</button>
+          </form>
+          <div id="memory-suggestion-results" class="research-list"><div class="empty-state">No suggestions requested.</div></div>
+        </section>
         <div class="section-heading"><div><div class="eyebrow">PERSISTENT RECORDS</div><h3>Research goals</h3></div><button class="secondary-button" id="refresh-research">↻ Refresh</button></div><div id="research-goal-list" class="research-list"><div class="empty-state">Loading research goals…</div></div>
         <div class="section-heading"><div><div class="eyebrow">HYPOTHESIS LOG</div><h3>Experiments</h3></div></div><div id="research-experiment-list" class="research-list"><div class="empty-state">Loading experiments…</div></div>
         <p class="review-note">Evidence links do not run experiments or modify evaluation reports. Structural checks are not semantic quality scores. Human reviews saved in browser storage are not included in server-side evidence summaries.</p>
