@@ -53,6 +53,20 @@ class APITests(unittest.TestCase):
         with urlopen(self.base + path, timeout=2) as response:
             return response.status, json.loads(response.read())
 
+    def request(self, method, path, body=None, headers=None):
+        data = None if body is None else body
+        request = Request(self.base + path, data=data, headers=headers or {}, method=method)
+        try:
+            with urlopen(request, timeout=2) as response:
+                raw = response.read()
+                return response.status, response.headers, (json.loads(raw) if raw else None)
+        except HTTPError as exc:
+            try:
+                raw = exc.read()
+                return exc.code, exc.headers, (json.loads(raw) if raw else None)
+            finally:
+                exc.close()
+
     def post_json(self, path, payload, content_type="application/json"):
         request = Request(
             self.base + path,
@@ -189,6 +203,69 @@ class APITests(unittest.TestCase):
             self.get_json("/api/evaluations/evaluation_20261229T190047Z")
         self.assertEqual(caught.exception.code, 404)
         caught.exception.close()
+
+
+    def test_errors_use_consistent_json_envelope(self):
+        status, headers, body = self.request("GET", "/missing")
+        self.assertEqual(status, 404)
+        self.assertEqual(body["error"]["code"], "not_found")
+        self.assertIn("message", body["error"])
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+        self.assertEqual(headers.get("X-Content-Type-Options"), "nosniff")
+
+    def test_unsupported_methods_return_405_and_allow_header(self):
+        for method in ("PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"):
+            with self.subTest(method=method):
+                status, headers, body = self.request(method, "/api/memories")
+                self.assertEqual(status, 405)
+                self.assertEqual(headers.get("Allow"), "GET, POST")
+                if method != "HEAD":
+                    self.assertEqual(body["error"]["code"], "method_not_allowed")
+
+    def test_memory_query_rejects_unknown_duplicate_and_out_of_range_parameters(self):
+        for path in (
+            "/api/memories?unexpected=1",
+            "/api/memories?limit=1&limit=2",
+            "/api/memories?limit=101",
+            "/api/memories?offset=-1",
+        ):
+            with self.subTest(path=path):
+                status, _, body = self.request("GET", path)
+                self.assertEqual(status, 400)
+                self.assertEqual(body["error"]["code"], "invalid_query")
+
+    def test_plan_rejects_non_finite_timeout(self):
+        request = Request(
+            self.base + "/api/plans",
+            data=b'{"goal":"A goal","timeout":NaN}',
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 400)
+        body = json.loads(caught.exception.read())
+        self.assertEqual(body["error"]["code"], "invalid_request")
+        caught.exception.close()
+
+    def test_plan_rejects_duplicate_json_keys(self):
+        request = Request(
+            self.base + "/api/plans",
+            data=b'{"goal":"first","goal":"second"}',
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request, timeout=2)
+        self.assertEqual(caught.exception.code, 400)
+        body = json.loads(caught.exception.read())
+        self.assertEqual(body["error"]["code"], "invalid_request")
+        caught.exception.close()
+
+    def test_no_cross_origin_access_headers_are_emitted(self):
+        status, headers, _ = self.request("GET", "/health", headers={"Origin": "https://example.invalid"})
+        self.assertEqual(status, 200)
+        self.assertIsNone(headers.get("Access-Control-Allow-Origin"))
 
     def test_public_bind_address_is_rejected(self):
         with self.assertRaises(ValueError):

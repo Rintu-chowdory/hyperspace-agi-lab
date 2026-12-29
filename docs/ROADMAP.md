@@ -101,4 +101,10 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Review evaluation report privacy and add redacted, read-only evaluation history endpoints.
 - [x] Validate report IDs, pagination, report size, and reject symlink report files.
 - [x] Add offline tests for redaction, traversal rejection, pagination, and symlink handling.
+- [x] Standardise JSON error envelopes and HTTP error handling.
+- [x] Reject unsupported HTTP methods with 405 and an Allow header.
+- [x] Tighten memory query allow-list, duplicate parameter, and pagination validation.
+- [x] Reject duplicate JSON keys and non-finite planner timeout values.
+- [x] Confirm no cross-origin CORS access is enabled; document same-origin browser policy.
+- [x] Add regression tests for API errors, methods, query validation, and request edge cases.
 - [ ] Review API error handling and browser integration before dashboard development.

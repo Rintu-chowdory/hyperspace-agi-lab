@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,8 +27,23 @@ class APIRequestError(ValueError):
 def _json_object(raw: bytes) -> dict[str, Any]:
     if len(raw) > MAX_REQUEST_BYTES:
         raise APIRequestError("Request body is too large.")
+
+    def reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise APIRequestError("Duplicate JSON object keys are not allowed.")
+            result[key] = value
+        return result
+
+    def reject_non_finite(_value: str) -> None:
+        raise APIRequestError("Non-finite JSON numbers are not allowed.")
+
     try:
-        payload = json.loads(raw.decode("utf-8"))
+        payload = json.loads(
+            raw.decode("utf-8"), object_pairs_hook=reject_duplicate_keys,
+            parse_constant=reject_non_finite,
+        )
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise APIRequestError("Request body must be valid UTF-8 JSON.") from exc
     if not isinstance(payload, dict):
@@ -54,6 +70,15 @@ def make_handler(
         def log_message(self, _format: str, *args: object) -> None:
             # Avoid writing request content or memory data to terminal logs.
             return
+
+        def _error(self, status: int, code: str, message: str, **details: Any) -> None:
+            error: dict[str, Any] = {"code": code, "message": message}
+            error.update(details)
+            self._send(status, {"error": error})
+
+        def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+            labels = {400: "bad_request", 404: "not_found", 405: "method_not_allowed", 414: "uri_too_long", 501: "not_implemented", 505: "http_version_not_supported"}
+            self._error(code, labels.get(code, "http_error"), message or "The HTTP request could not be processed.")
 
         def _send(self, status: int, payload: dict[str, Any]) -> None:
             encoded = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -152,8 +177,14 @@ def make_handler(
             if parsed.path == "/api/memories":
                 params = parse_qs(parsed.query, keep_blank_values=True)
                 try:
+                    if set(params) - {"limit", "offset", "q"}:
+                        raise ValueError("Only limit, offset, and q query parameters are supported.")
+                    if any(len(values) != 1 for values in params.values()):
+                        raise ValueError("Duplicate query parameters are not allowed.")
                     limit = int(params.get("limit", ["50"])[0])
                     offset = int(params.get("offset", ["0"])[0])
+                    if not 1 <= limit <= 100 or not 0 <= offset <= 10000:
+                        raise ValueError("limit must be 1..100 and offset must be 0..10000.")
                     query_values = params.get("q", [])
                     if len(query_values) > 1:
                         raise ValueError("Only one search query is allowed.")
@@ -165,9 +196,9 @@ def make_handler(
                     else:
                         entries = store.list_entries(limit=limit, offset=offset)
                 except ValueError as exc:
-                    self._send(400, {"error": str(exc)})
+                    self._error(400, "invalid_query", str(exc))
                     return
-                self._send(200, {"items": [entry.to_dict() for entry in entries], "count": len(entries)})
+                self._send(200, {"items": [entry.to_dict() for entry in entries], "count": len(entries), "limit": limit, "offset": offset})
                 return
             if parsed.path == "/api/evaluations":
                 params = parse_qs(parsed.query, keep_blank_values=True)
@@ -181,7 +212,7 @@ def make_handler(
                     if not 1 <= limit <= 100 or not 0 <= offset <= 10000:
                         raise ValueError("limit must be 1..100 and offset must be 0..10000.")
                 except ValueError as exc:
-                    self._send(400, {"error": str(exc)})
+                    self._error(400, "invalid_query", str(exc))
                     return
                 summaries = []
                 try:
@@ -206,7 +237,7 @@ def make_handler(
                 report_id = evaluation_match.group(1)
                 item = self._evaluation_summary(report_id)
                 if item is None:
-                    self._send(404, {"error": "Evaluation report not found."})
+                    self._error(404, "evaluation_not_found", "Evaluation report not found.")
                 else:
                     self._send(200, item)
                 return
@@ -216,18 +247,18 @@ def make_handler(
                 try:
                     entry = store.get(memory_id)
                 except ValueError as exc:
-                    self._send(400, {"error": str(exc)})
+                    self._error(400, "invalid_memory_id", str(exc))
                     return
                 if entry is None:
-                    self._send(404, {"error": "Memory not found."})
+                    self._error(404, "memory_not_found", "Memory not found.")
                 else:
                     self._send(200, entry.to_dict())
                 return
-            self._send(404, {"error": "Not found."})
+            self._error(404, "not_found", "Route not found.")
 
         def do_POST(self) -> None:  # noqa: N802 - stdlib handler contract
             if urlsplit(self.path).path != "/api/plans":
-                self._send(404, {"error": "Not found."})
+                self._error(404, "not_found", "Route not found.")
                 return
             try:
                 payload = self._read_body()
@@ -245,8 +276,8 @@ def make_handler(
                 if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or not 1 <= max_tokens <= 256:
                     raise APIRequestError("max_tokens must be an integer between 1 and 256.")
                 timeout = payload.get("timeout", 45)
-                if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 120:
-                    raise APIRequestError("timeout must be between 1 and 120 seconds.")
+                if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or (isinstance(timeout, float) and not math.isfinite(timeout)) or not 1 <= timeout <= 120:
+                    raise APIRequestError("timeout must be a finite number between 1 and 120 seconds.")
                 memory_ids = payload.get("memory_ids", [])
                 if not isinstance(memory_ids, list) or len(memory_ids) > 10 or any(
                     isinstance(item, bool) or not isinstance(item, int) or item < 1 for item in memory_ids
@@ -266,10 +297,10 @@ def make_handler(
                 if len(requirements) != len(set(requirements)):
                     raise APIRequestError("requirements must not contain duplicates.")
             except APIRequestError as exc:
-                self._send(400, {"error": str(exc)})
+                self._error(400, "invalid_request", str(exc))
                 return
             except (TypeError, ValueError) as exc:
-                self._send(400, {"error": str(exc)})
+                self._error(400, "invalid_request", str(exc))
                 return
 
             try:
@@ -278,9 +309,35 @@ def make_handler(
                     memory_ids=memory_ids, requirements=requirements,
                 )
             except (PlanningError, OllamaError, ValueError) as exc:
-                self._send(502, {"error": str(exc), "execution_performed": False})
+                self._error(502, "planner_unavailable_or_invalid_output", str(exc), execution_performed=False)
                 return
             self._send(200, plan.to_dict())
+
+        def _method_not_allowed(self) -> None:
+            body = json.dumps({"error": {"code": "method_not_allowed", "message": "This HTTP method is not supported."}}).encode("utf-8")
+            self.send_response(405)
+            self.send_header("Allow", "GET, POST")
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_PUT(self) -> None:  # noqa: N802
+            self._method_not_allowed()
+
+        def do_PATCH(self) -> None:  # noqa: N802
+            self._method_not_allowed()
+
+        def do_DELETE(self) -> None:  # noqa: N802
+            self._method_not_allowed()
+
+        def do_OPTIONS(self) -> None:  # noqa: N802
+            self._method_not_allowed()
+
+        def do_HEAD(self) -> None:  # noqa: N802
+            self._method_not_allowed()
 
     return Handler
 

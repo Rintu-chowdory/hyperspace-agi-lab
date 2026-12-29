@@ -49,7 +49,12 @@ Optional plan fields are memory_ids and requirements. Memory is included only wh
 - Memory endpoints are read-only. This API does not create, update, export, or delete memories.
 - Plan generation calls the existing local Ollama adapter; there is no cloud fallback.
 - Plans are validated proposals only. No shell, Python, SQL, file, browser, or external action execution is available.
-- Responses use Cache-Control: no-store; request bodies and memory contents are not written to server logs.
+- Responses use Cache-Control: no-store and X-Content-Type-Options: nosniff; request bodies and memory contents are not written to server logs.
+- Error responses use a stable JSON envelope with error.code and error.message; planner errors also include execution_performed: false.
+- Only GET and POST are supported. Other methods return HTTP 405 with an Allow header.
+- Query parameters are allow-listed, duplicate parameters are rejected, and pagination is bounded.
+- JSON request objects reject duplicate keys and non-finite numeric values. Planner timeouts must be finite and within the documented range.
+- No CORS allow-origin headers are emitted. Browser access is same-origin only; cross-origin requests are intentionally not enabled.
 - The server is a development API, not a production-hardened multi-user service. It has no TLS, authentication, rate limiting, or cross-origin browser policy.
 
 ## Evaluation history (Stage 8B)
@@ -72,6 +77,10 @@ Example detail (replace the ID with one returned by the list):
 
 This remains a local development API. Redaction reduces accidental disclosure but is not a substitute for authentication; do not expose the service outside loopback.
 
+
+## Stage 8C hardening
+
+Stage 8C adds consistent JSON errors, explicit method rejection, stricter memory query validation, duplicate JSON-key rejection, non-finite timeout rejection, and same-origin-only browser policy (no CORS headers). Automated regression coverage includes these behaviours.
 
 ## Stage 8 initial smoke test
 

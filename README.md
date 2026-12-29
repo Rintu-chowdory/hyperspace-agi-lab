@@ -88,3 +88,5 @@ Available endpoints include `GET /health`, `GET /api/status`, read-only memory l
 
 
 The loopback-only local API also provides redacted, read-only evaluation history endpoints. They omit goals, prompts, plans, model excerpts, and raw report contents. See docs/API.md.
+
+Stage 8C hardens the local API with structured JSON errors, strict request validation, explicit HTTP method handling, and no cross-origin CORS access.
