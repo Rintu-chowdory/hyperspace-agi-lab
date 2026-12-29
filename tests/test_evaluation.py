@@ -35,6 +35,27 @@ class EvaluationTests(unittest.TestCase):
         self.assertFalse(report["execution_performed"])
         self.assertEqual(report["results"][0]["requirement_check"]["status"], "needs_human_review")
         self.assertEqual(report["results"][0]["requirement_check"]["missing_phrases"], ["local", "verification"])
+        diagnostics = report["results"][0]["quality_diagnostics"]
+        self.assertTrue(diagnostics["review_required"])
+        self.assertIn("one_or_more_required_phrases_missing", diagnostics["flags"])
+        self.assertEqual(diagnostics["task_count"], 1)
+        self.assertEqual(diagnostics["method"], "deterministic_heuristics_only_not_semantic_quality_scoring")
+
+    def test_quality_diagnostics_flag_fallback_and_vague_success(self):
+        planner = Mock()
+        planner.create_plan.return_value = Plan(
+            goal="Build dashboard", summary="Plan dashboard",
+            tasks=(PlanTask("Build", "Create a dashboard", "A human verifies the proposed result."),),
+            assumptions=("Some plan fields used safe defaults or were shortened to fit limits.",),
+            risks=("Review the model output before acting.",),
+            model="qwen2.5:0.5b", memory_ids=(),
+        )
+        result = evaluate_case({"id": "x", "goal": "Build dashboard"}, planner,
+                               model="qwen2.5:0.5b", max_tokens=96, timeout=120)
+        diagnostics = result["quality_diagnostics"]
+        self.assertTrue(diagnostics["fallbacks_or_truncation_detected"])
+        self.assertEqual(diagnostics["possibly_vague_success_criteria"], ["Build"])
+        self.assertIn("model_output_used_safe_defaults_or_truncation", diagnostics["flags"])
 
     def test_failed_case_is_recorded_without_aborting_report(self):
         planner = Mock()

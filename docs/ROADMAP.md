@@ -63,3 +63,12 @@
 - [x] Run a live dashboard smoke test and record the result and limitations (`docs/STAGE6_RESULTS.md`).
 - [ ] Complete all three live cases; the full run did not complete on this CPU-only machine.
 - [ ] Improve small-model output quality and obtain human rubric scores.
+
+## Stage 7 — Planner quality diagnostics (in progress)
+- [x] Make the compact planner prompt request actionable descriptions and checkable success criteria.
+- [x] Add deterministic diagnostics for fallback/truncated output, possibly vague success criteria, and missing requirement phrases.
+- [x] Keep heuristic diagnostics separate from semantic quality scoring and human review.
+- [x] Add regression tests for the new diagnostics.
+- [ ] Record one live smoke test using the revised prompt.
+- [ ] Review the generated plan manually and compare it with the Stage 6 baseline.
+- [ ] Decide whether a larger local model or a multi-pass approach is justified by measured results.

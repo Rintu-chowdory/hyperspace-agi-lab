@@ -102,6 +102,7 @@ class PlannerTests(unittest.TestCase):
         sent_prompt = client.generate.call_args.kwargs["prompt"]
         self.assertIn("Do not include code, commands, or claims", sent_prompt)
         self.assertIn("EXACTLY these six labeled lines", sent_prompt)
+        self.assertIn("checkable outcome", sent_prompt)
         self.assertIn("no JSON or Markdown", sent_prompt)
         self.assertFalse(client.generate.call_args.kwargs.get("json_mode", False))
         self.assertEqual(client.generate.call_args.kwargs["num_ctx"], 1024)

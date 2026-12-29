@@ -71,3 +71,7 @@ This project studies ideas and published materials from HyperspaceAI/agi (https:
 ## Responsible research
 
 This project is an educational experiment. Passing a benchmark or combining agents, memory, and planning does not establish human-level general intelligence. Results must include limitations and reproducible test conditions.
+
+### Stage 7 status
+
+Stage 7 adds deterministic planner-quality diagnostics and a more actionable compact prompt. The offline suite passes (39 tests). The first live smoke test could not reach the local Ollama endpoint within 120 seconds, so no quality improvement is claimed yet. See [`docs/STAGE7_RESULTS.md`](docs/STAGE7_RESULTS.md).

@@ -217,8 +217,10 @@ class Planner:
         requirement_text = "\nREQUIREMENTS (include these exact phrases in the plan):\n" + "\n".join(f"- {item}" for item in clean_requirements) if clean_requirements else ""
         prompt = (
             "Reply using EXACTLY these six labeled lines, with no JSON or Markdown. "
-            "Keep each value short (maximum six words). Address every requirement; "
-            "include its exact phrase in DESCRIPTION, SUCCESS, ASSUMPTIONS, or RISKS.\n"
+            "Use concise but specific values (about 8-12 words where possible). "
+            "Make DESCRIPTION an actionable step and SUCCESS a checkable outcome. "
+            "Address every requirement; include its exact phrase in DESCRIPTION, "
+            "SUCCESS, ASSUMPTIONS, or RISKS. Do not claim work is complete.\n"
             "SUMMARY: short goal summary\nTASK: one action title\n"
             "DESCRIPTION: what to do\nSUCCESS: how to verify\n"
             "ASSUMPTIONS: none\nRISKS: none\n"

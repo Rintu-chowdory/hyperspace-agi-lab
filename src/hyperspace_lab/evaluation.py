@@ -44,6 +44,20 @@ def evaluate_case(case: dict[str, Any], planner: Planner, *, model: str,
         plan_text = " ".join([plan.summary, *(task.title + " " + task.description + " " + task.success_criteria for task in plan.tasks), *plan.assumptions, *plan.risks]).casefold()
         matched = [item for item in requirements if item.casefold() in plan_text]
         missing = [item for item in requirements if item.casefold() not in plan_text]
+        fallback_marker = "Some plan fields used safe defaults or were shortened to fit limits."
+        used_fallbacks = fallback_marker in plan.assumptions
+        vague_success_markers = ("human verifies", "review the result", "is reviewed", "works as expected")
+        vague_success = [
+            task.title for task in plan.tasks
+            if any(marker in task.success_criteria.casefold() for marker in vague_success_markers)
+        ]
+        quality_flags = []
+        if used_fallbacks:
+            quality_flags.append("model_output_used_safe_defaults_or_truncation")
+        if vague_success:
+            quality_flags.append("success_criteria_may_be_too_vague")
+        if missing:
+            quality_flags.append("one_or_more_required_phrases_missing")
         result.update(
             status="valid_plan", plan=plan.to_dict(),
             requirement_check={
@@ -52,6 +66,14 @@ def evaluate_case(case: dict[str, Any], planner: Planner, *, model: str,
                 "matched_phrases": matched,
                 "missing_phrases": missing,
                 "status": "all_phrases_present" if not missing else "needs_human_review",
+            },
+            quality_diagnostics={
+                "review_required": bool(quality_flags),
+                "flags": quality_flags,
+                "task_count": len(plan.tasks),
+                "fallbacks_or_truncation_detected": used_fallbacks,
+                "possibly_vague_success_criteria": vague_success,
+                "method": "deterministic_heuristics_only_not_semantic_quality_scoring",
             },
         )
     except Exception as exc:
