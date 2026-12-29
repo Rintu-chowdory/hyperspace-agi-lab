@@ -319,6 +319,31 @@ def make_handler(
             self._error(404, "not_found", "Route not found.")
 
         def do_POST(self) -> None:  # noqa: N802 - stdlib handler contract
+            match = re.fullmatch(r"/api/memories/([0-9]+)/restore", urlsplit(self.path).path)
+            if match:
+                try:
+                    payload = self._read_body()
+                    if set(payload) != {"revision_id", "expected_updated_at"}:
+                        raise APIRequestError("revision_id and expected_updated_at are required.")
+                    revision_id = payload["revision_id"]
+                    expected = payload["expected_updated_at"]
+                    if isinstance(revision_id, bool) or not isinstance(revision_id, int) or revision_id < 1:
+                        raise APIRequestError("revision_id must be a positive integer.")
+                    if not isinstance(expected, str) or not expected or len(expected) > 64:
+                        raise APIRequestError("expected_updated_at must be a timestamp string.")
+                    entry = store.restore(int(match.group(1)), revision_id, expected_updated_at=expected)
+                except APIRequestError as exc:
+                    self._error(400, "invalid_request", str(exc))
+                    return
+                except MemoryErrorBase as exc:
+                    self._error(409, "memory_conflict", str(exc))
+                    return
+                except ValueError as exc:
+                    self._error(400, "invalid_request", str(exc))
+                    return
+                self._send(200, entry.to_dict())
+                return
+
             if urlsplit(self.path).path != "/api/plans":
                 self._error(404, "not_found", "Route not found.")
                 return

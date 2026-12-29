@@ -62,6 +62,25 @@ class MemoryStoreTests(unittest.TestCase):
             self.store.update(entry.id, "stale edit", expected_updated_at=entry.updated_at)
         self.assertEqual(self.store.get(entry.id).content, "first edit")
 
+    def test_restore_revision_preserves_current_state_and_appends_history(self):
+        entry = self.store.save("original", ["one"])
+        edited = self.store.update(entry.id, "edited", ["two"], expected_updated_at=entry.updated_at)
+        revision = self.store.history(entry.id)[0]
+        restored = self.store.restore(entry.id, revision["revision_id"], expected_updated_at=edited.updated_at)
+        self.assertEqual(restored.content, "original")
+        self.assertEqual(restored.tags, ("one",))
+        history = self.store.history(entry.id)
+        self.assertEqual(len(history), 2)
+        self.assertEqual(history[0]["content"], "edited")
+
+    def test_restore_rejects_stale_snapshot(self):
+        entry = self.store.save("original")
+        edited = self.store.update(entry.id, "edited", expected_updated_at=entry.updated_at)
+        revision = self.store.history(entry.id)[0]
+        with self.assertRaisesRegex(Exception, "changed since it was opened"):
+            self.store.restore(entry.id, revision["revision_id"], expected_updated_at=entry.updated_at)
+        self.assertEqual(self.store.get(entry.id).content, "edited")
+
     def test_update_same_content_does_not_create_revision(self):
         entry = self.store.save("unchanged", ["tag"])
         self.store.update(entry.id, "unchanged", ["tag"], expected_updated_at=entry.updated_at)

@@ -131,10 +131,19 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Add optimistic concurrency checks so stale editors cannot silently overwrite a newer memory.
 - [x] Add bounded API history reads and validated local memory updates.
 - [x] Add CLI edit/history commands and regression tests.
-- [ ] Add dashboard editing/history controls and an explicit restore workflow.
+- [x] Add dashboard editing/history controls and an explicit restore workflow with optimistic concurrency.
 
 ### Remaining Stage 11 work
-- [ ] Add a portable, validated export/import format for browser-local human review annotations; preserve original evaluation reports.
+- [x] Add a portable, validated export/import format for browser-local human review annotations; preserve original evaluation reports.
 - [ ] Add review score history and per-case summaries without presenting subjective scores as objective model quality.
 - [ ] Add cross-run/model comparisons with explicit sample counts and clear structural-vs-human-review distinctions.
 - [ ] Improve memory retrieval diagnostics while keeping memory injection explicit and user-selected.
+
+
+### Stage 11B — Dashboard editing and review portability (implemented)
+- [x] Edit memory content and tags in the local dashboard.
+- [x] Inspect bounded revision history and restore a selected prior snapshot.
+- [x] Preserve the current memory version during restore and reject stale edits/restores.
+- [x] Export/import browser-local review annotations using a versioned JSON format with strict validation and no overwrite of existing local reviews.
+- [x] Keep evaluation reports immutable and review annotations in browser storage only.
+- [ ] Complete interactive browser acceptance testing and continue with review analytics in Stage 11C.

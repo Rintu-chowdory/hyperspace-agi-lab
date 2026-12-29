@@ -26,3 +26,28 @@
 ## Limitations / next steps
 
 The current dashboard still displays memories read-only; edit/history controls and a deliberate restore workflow remain for Stage 11B. Browser-local human review annotations are not yet portable.
+
+
+# Stage 11B — Dashboard editing and review portability
+
+**Status:** Implemented; automated tests and static checks passed.
+
+## Delivered
+
+- Memory cards now offer an inline editor for content and comma-separated tags. Saving uses the `updated_at` concurrency token and preserves the previous state.
+- The dashboard can load up to 100 prior revisions and restore a selected revision after an explicit confirmation. The current state is preserved as another revision, so restore is reversible.
+- Added `POST /api/memories/{id}/restore`, with strict input validation, ownership-by-memory-ID checks, and HTTP 409 stale-state conflicts.
+- Human review annotations can be exported to a versioned JSON file and imported into browser localStorage. Imports validate the complete file before writing; existing review keys are never overwritten.
+- Original evaluation reports remain unchanged. Review scores remain subjective browser-local annotations and are not represented as model quality metrics.
+
+## Validation
+
+- Full suite: 77 tests passed.
+- `node --check web/assets/app.js`, Python compilation, and `git diff --check` passed.
+- Live browser interaction acceptance testing remains to be completed.
+
+## Privacy boundary
+
+- Memory records and revisions remain in the private SQLite database. Review annotations remain in the current browser profile unless the user explicitly exports them.
+- The dashboard/API remain loopback-only. No public deployment of the private dashboard, memory content, reviews, or API was made.
+- No Ollama service/configuration, n8n workflow, or KI telephone assistant process was changed.

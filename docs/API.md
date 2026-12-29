@@ -21,6 +21,7 @@ Stop with Ctrl+C. The server is foreground-only and does not install or enable a
 | GET | /api/memories/{id} | Read one saved memory |
 | GET | /api/memories/{id}/history?limit=50 | Read prior versions of one memory |
 | PUT | /api/memories/{id} | Update one memory and preserve its previous version |
+| POST | /api/memories/{id}/restore | Restore one prior revision while preserving the current version |
 | GET | /api/evaluations?limit=20&offset=0 | List sanitised evaluation summaries |
 | GET | /api/evaluations/{report_id} | Read one sanitised evaluation summary |
 | POST | /api/plans | Generate one validated, proposal-only plan |
@@ -48,7 +49,7 @@ Optional plan fields are memory_ids and requirements. Memory is included only wh
 - Request bodies are limited to 16 KiB and must be JSON objects with Content-Type: application/json.
 - Unknown request fields are rejected.
 - Planner goal, model name, token count, timeout, memory IDs, and requirement count/length are bounded.
-- Memory listing and history endpoints are read-only. PUT updates only the selected memory; every changed prior state is preserved in the local SQLite revision table. There is no HTTP create, export, restore, or delete endpoint.
+- Memory listing and history endpoints are read-only. PUT updates only the selected memory; every changed prior state is preserved in the local SQLite revision table. There is no HTTP create, export, or delete endpoint.
 - Plan generation calls the existing local Ollama adapter; there is no cloud fallback.
 - Plans are validated proposals only. No shell, Python, SQL, file, browser, or external action execution is available.
 - Responses use Cache-Control: no-store and X-Content-Type-Options: nosniff; request bodies and memory contents are not written to server logs.
@@ -109,3 +110,7 @@ Example update (use the current `updated_at` value from the memory GET response)
     curl -X PUT http://127.0.0.1:8766/api/memories/1 \
       -H 'Content-Type: application/json' \
       -d '{"content":"Revised local research note","tags":["research"],"expected_updated_at":"TIMESTAMP_FROM_GET"}'
+
+## Memory restore (Stage 11B)
+
+`POST /api/memories/{id}/restore` accepts exactly `revision_id` and `expected_updated_at`. The selected revision must belong to that memory. The current state is appended to revision history before the selected snapshot becomes current. A stale concurrency token returns HTTP 409. Restores are reversible because the displaced current state is retained as a new revision.

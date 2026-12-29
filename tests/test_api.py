@@ -131,6 +131,21 @@ class APITests(unittest.TestCase):
         self.assertEqual(history["count"], 1)
         self.assertEqual(history["items"][0]["content"], "Explicit test memory")
 
+    def test_memory_restore_endpoint_preserves_current_version(self):
+        status, _, updated = self.request("PUT", f"/api/memories/{self.memory.id}",
+            json.dumps({"content": "New content", "expected_updated_at": self.memory.updated_at}).encode(),
+            {"Content-Type": "application/json"})
+        self.assertEqual(status, 200)
+        _, history = self.get_json(f"/api/memories/{self.memory.id}/history")
+        revision_id = history["items"][0]["revision_id"]
+        status, _, restored = self.request("POST", f"/api/memories/{self.memory.id}/restore",
+            json.dumps({"revision_id": revision_id, "expected_updated_at": updated["updated_at"]}).encode(),
+            {"Content-Type": "application/json"})
+        self.assertEqual(status, 200)
+        self.assertEqual(restored["content"], "Explicit test memory")
+        _, new_history = self.get_json(f"/api/memories/{self.memory.id}/history")
+        self.assertEqual(new_history["count"], 2)
+
     def test_memory_update_requires_concurrency_token(self):
         status, _, body = self.request("PUT", f"/api/memories/{self.memory.id}",
             json.dumps({"content": "no token"}).encode(), {"Content-Type": "application/json"})

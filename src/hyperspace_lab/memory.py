@@ -262,6 +262,42 @@ class MemoryStore:
             raise MemoryErrorBase("Updated memory could not be read back.")
         return self._entry(updated)
 
+    def restore(
+        self, memory_id: int, revision_id: int, *, expected_updated_at: str,
+    ) -> MemoryEntry:
+        """Restore a prior snapshot while preserving the current state as a revision."""
+        self._validate_id(memory_id)
+        if isinstance(revision_id, bool) or not isinstance(revision_id, int) or revision_id < 1:
+            raise ValueError("Revision ID must be a positive integer.")
+        if not isinstance(expected_updated_at, str) or not expected_updated_at:
+            raise ValueError("expected_updated_at is required.")
+        now = self._now()
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchone()
+            if current is None:
+                raise ValueError(f"Memory #{memory_id} does not exist.")
+            if current["updated_at"] != expected_updated_at:
+                raise MemoryErrorBase("Memory changed since it was opened; reload before restoring.")
+            revision = connection.execute(
+                "SELECT content, tags_json FROM memory_revisions WHERE revision_id = ? AND memory_id = ?",
+                (revision_id, memory_id),
+            ).fetchone()
+            if revision is None:
+                raise ValueError(f"Revision #{revision_id} does not exist for memory #{memory_id}.")
+            connection.execute(
+                "INSERT INTO memory_revisions(memory_id, content, tags_json, updated_at) VALUES (?, ?, ?, ?)",
+                (memory_id, current["content"], current["tags_json"], current["updated_at"]),
+            )
+            connection.execute(
+                "UPDATE memories SET content = ?, tags_json = ?, updated_at = ? WHERE id = ?",
+                (revision["content"], revision["tags_json"], now, memory_id),
+            )
+            updated = connection.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchone()
+        if updated is None:
+            raise MemoryErrorBase("Restored memory could not be read back.")
+        return self._entry(updated)
+
     def history(self, memory_id: int, limit: int = 100) -> list[dict[str, object]]:
         """Return prior snapshots, newest revision first; current state is separate."""
         self._validate_id(memory_id)
