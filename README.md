@@ -21,10 +21,11 @@ A local-first research project exploring practical building blocks of general-pu
 4. **Read-only planner** — asks the local model for a bounded, validated JSON plan; proposals are never executed.
 5. **Research evaluation runner** — sequential, opt-in local runs with latency/resource metadata, human-review scoring fields, and transparent exact-phrase requirement checks.
 6. **Safety layer** — refuses public model endpoints and keeps model-generated content out of command execution.
+7. **Local HTTP API (Stage 8 foundation)** — loopback-only health/status, read-only memory access, and validated proposal-only planner requests.
 
 ## Current status
 
-**Stages 1–5 (read-only planning and evaluation infrastructure) are implemented and tested.** The Ollama adapter has passed offline and live smoke tests. The SQLite memory store has automated tests for persistence, isolation, export, deletion, and database permissions. Inference includes saved memories only when their IDs are explicitly supplied. Stage 5 includes three documented planning cases and a sequential evaluation CLI. All three cases have completed Stage 5 live runs (3 structurally valid plans, 0 runtime failures). Stage 6 passes case-specific requirements into the planner and reports exact-phrase presence separately; this heuristic is not semantic validation. Stage 6 adds requirement-aware prompts and exact-phrase heuristic checks. Its dashboard smoke test was structurally valid but matched 0/4 required phrases; the full three-case run did not complete on this CPU-only machine. See docs/STAGE5_RESULTS.md and docs/STAGE6_RESULTS.md.
+**Stages 1–5 (read-only planning and evaluation infrastructure) are implemented and tested.** The Ollama adapter has passed offline and live smoke tests. The SQLite memory store has automated tests for persistence, isolation, export, deletion, and database permissions. Inference includes saved memories only when their IDs are explicitly supplied. Stage 5 includes three documented planning cases and a sequential evaluation CLI. All three cases have completed Stage 5 live runs (3 structurally valid plans, 0 runtime failures). Stage 6 passes case-specific requirements into the planner and reports exact-phrase presence separately; this heuristic is not semantic validation. Stage 6 adds requirement-aware prompts and exact-phrase heuristic checks. Its dashboard smoke test was structurally valid but matched 0/4 required phrases; the full three-case run did not complete on this CPU-only machine. See docs/STAGE5_RESULTS.md, docs/STAGE6_RESULTS.md, and docs/STAGE7_RESULTS.md.
 
 ## Run the offline tests
 
@@ -75,3 +76,12 @@ This project is an educational experiment. Passing a benchmark or combining agen
 ### Stage 7 status
 
 Stage 7A/7B added fail-closed task validation. Stage 7C shortened the prompt, lowered the default output budget to 128 tokens, reduced context to 768 tokens, assigned requirement IDs deterministically, normalized cosmetic Markdown wrappers, and captured bounded response excerpts on parse failures. The offline suite passes (48 tests). Three compact-protocol live attempts still produced incomplete or malformed output on qwen2.5:0.5b; no live quality improvement is claimed. See docs/STAGE7_RESULTS.md.
+
+
+## Local HTTP API (Stage 8)
+
+Start the loopback-only API in the foreground:
+
+    PYTHONPATH=src python3 -m hyperspace_lab.api_cli --host 127.0.0.1 --port 8765
+
+Available endpoints include `GET /health`, `GET /api/status`, read-only memory list/search/detail endpoints, and `POST /api/plans` for validated proposals. Planner memory context is opt-in through explicit memory IDs. The API rejects public bind addresses and does not execute plans. See [the API contract and safety limits](docs/API.md).

@@ -43,3 +43,8 @@ Build a small, inspectable local research environment from independently testabl
 User goal -> planner proposal -> human review -> approved bounded experiment -> local model adapter -> evaluation -> local result record.
 
 Memory retrieval may provide context to the planner in a future, explicitly enabled feature, but memory content is currently standalone data and never executable instructions.
+
+
+## Local HTTP API (Stage 8 foundation)
+
+A standard-library HTTP server exposes a narrow loopback-only interface for dashboard development. It provides health/status, read-only memory list/search/detail, and validated planner proposal endpoints. It does not expose memory mutation, arbitrary file access, command execution, or public network binding. Planner requests can include memory only by explicit IDs. The API is a local development interface, not a production multi-user service; it has no authentication, TLS, or rate limiting. See `docs/API.md`.

@@ -1,0 +1,195 @@
+"""Loopback-only HTTP API for read-only project data and planner proposals."""
+from __future__ import annotations
+
+import json
+import re
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, Callable
+from urllib.parse import parse_qs, urlsplit
+
+from .client import DEFAULT_MODEL, OllamaClient, OllamaError
+from .memory import MemoryStore
+from .planner import Planner, PlanningError
+
+MAX_REQUEST_BYTES = 16 * 1024
+MAX_SEARCH_CHARS = 120
+
+
+class APIRequestError(ValueError):
+    """Raised when an HTTP request is outside the documented API contract."""
+
+
+def _json_object(raw: bytes) -> dict[str, Any]:
+    if len(raw) > MAX_REQUEST_BYTES:
+        raise APIRequestError("Request body is too large.")
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise APIRequestError("Request body must be valid UTF-8 JSON.") from exc
+    if not isinstance(payload, dict):
+        raise APIRequestError("Request body must be a JSON object.")
+    return payload
+
+
+def make_handler(
+    memory_store: MemoryStore | None = None,
+    planner_factory: Callable[[float], Planner] | None = None,
+) -> type[BaseHTTPRequestHandler]:
+    store = memory_store or MemoryStore()
+
+    def default_planner_factory(timeout: float) -> Planner:
+        return Planner(OllamaClient(timeout_seconds=timeout))
+
+    create_planner = planner_factory or default_planner_factory
+
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "HyperspaceLabAPI/0.1"
+
+        def log_message(self, _format: str, *args: object) -> None:
+            # Avoid writing request content or memory data to terminal logs.
+            return
+
+        def _send(self, status: int, payload: dict[str, Any]) -> None:
+            encoded = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(encoded)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(encoded)
+
+        def _read_body(self) -> dict[str, Any]:
+            content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            if content_type != "application/json":
+                raise APIRequestError("Content-Type must be application/json.")
+            raw_length = self.headers.get("Content-Length", "")
+            if not raw_length.isdigit():
+                raise APIRequestError("A valid Content-Length header is required.")
+            length = int(raw_length)
+            if length > MAX_REQUEST_BYTES:
+                raise APIRequestError("Request body is too large.")
+            return _json_object(self.rfile.read(length))
+
+        def do_GET(self) -> None:  # noqa: N802 - stdlib handler contract
+            parsed = urlsplit(self.path)
+            if parsed.path == "/health":
+                self._send(200, {"status": "ok", "service": "hyperspace-agi-lab-api"})
+                return
+            if parsed.path == "/api/status":
+                self._send(200, {
+                    "project": "hyperspace-agi-lab",
+                    "api_version": "0.1",
+                    "access": "loopback-only",
+                    "planner_execution": False,
+                })
+                return
+            if parsed.path == "/api/memories":
+                params = parse_qs(parsed.query, keep_blank_values=True)
+                try:
+                    limit = int(params.get("limit", ["50"])[0])
+                    offset = int(params.get("offset", ["0"])[0])
+                    query_values = params.get("q", [])
+                    if len(query_values) > 1:
+                        raise ValueError("Only one search query is allowed.")
+                    if query_values and query_values[0]:
+                        query = query_values[0]
+                        if len(query) > MAX_SEARCH_CHARS:
+                            raise ValueError("Search query is too long.")
+                        entries = store.search(query, limit=limit)
+                    else:
+                        entries = store.list_entries(limit=limit, offset=offset)
+                except ValueError as exc:
+                    self._send(400, {"error": str(exc)})
+                    return
+                self._send(200, {"items": [entry.to_dict() for entry in entries], "count": len(entries)})
+                return
+            match = re.fullmatch(r"/api/memories/([0-9]+)", parsed.path)
+            if match:
+                memory_id = int(match.group(1))
+                try:
+                    entry = store.get(memory_id)
+                except ValueError as exc:
+                    self._send(400, {"error": str(exc)})
+                    return
+                if entry is None:
+                    self._send(404, {"error": "Memory not found."})
+                else:
+                    self._send(200, entry.to_dict())
+                return
+            self._send(404, {"error": "Not found."})
+
+        def do_POST(self) -> None:  # noqa: N802 - stdlib handler contract
+            if urlsplit(self.path).path != "/api/plans":
+                self._send(404, {"error": "Not found."})
+                return
+            try:
+                payload = self._read_body()
+                allowed = {"goal", "model", "max_tokens", "timeout", "memory_ids", "requirements"}
+                unknown = set(payload) - allowed
+                if unknown:
+                    raise APIRequestError("Unknown fields: " + ", ".join(sorted(unknown)))
+                goal = payload.get("goal")
+                if not isinstance(goal, str) or not goal.strip() or len(goal) > 4000:
+                    raise APIRequestError("goal must be a non-empty string of at most 4000 characters.")
+                model = payload.get("model", DEFAULT_MODEL)
+                if not isinstance(model, str) or not model.strip() or len(model) > 128:
+                    raise APIRequestError("model must be a non-empty string of at most 128 characters.")
+                max_tokens = payload.get("max_tokens", 96)
+                if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or not 1 <= max_tokens <= 256:
+                    raise APIRequestError("max_tokens must be an integer between 1 and 256.")
+                timeout = payload.get("timeout", 45)
+                if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 1 <= timeout <= 120:
+                    raise APIRequestError("timeout must be between 1 and 120 seconds.")
+                memory_ids = payload.get("memory_ids", [])
+                if not isinstance(memory_ids, list) or len(memory_ids) > 10 or any(
+                    isinstance(item, bool) or not isinstance(item, int) or item < 1 for item in memory_ids
+                ):
+                    raise APIRequestError("memory_ids must contain at most 10 positive integer IDs.")
+                if len(memory_ids) != len(set(memory_ids)):
+                    raise APIRequestError("memory_ids must not contain duplicates.")
+                for memory_id in memory_ids:
+                    if store.get(memory_id) is None:
+                        raise APIRequestError(f"Selected memory ID {memory_id} does not exist.")
+                requirements = payload.get("requirements", [])
+                if not isinstance(requirements, list) or len(requirements) > 10 or any(
+                    not isinstance(item, str) or not item.strip() or len(item.strip()) > 120
+                    for item in requirements
+                ):
+                    raise APIRequestError("requirements must contain at most 10 non-empty strings of at most 120 characters.")
+                if len(requirements) != len(set(requirements)):
+                    raise APIRequestError("requirements must not contain duplicates.")
+            except APIRequestError as exc:
+                self._send(400, {"error": str(exc)})
+                return
+            except (TypeError, ValueError) as exc:
+                self._send(400, {"error": str(exc)})
+                return
+
+            try:
+                plan = create_planner(float(timeout)).create_plan(
+                    goal, model=model, max_tokens=max_tokens,
+                    memory_ids=memory_ids, requirements=requirements,
+                )
+            except (PlanningError, OllamaError, ValueError) as exc:
+                self._send(502, {"error": str(exc), "execution_performed": False})
+                return
+            self._send(200, plan.to_dict())
+
+    return Handler
+
+
+def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
+    """Serve the API on loopback only; public bind addresses are rejected."""
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        raise ValueError("The API may bind only to a loopback address.")
+    if isinstance(port, bool) or not isinstance(port, int) or not 1024 <= port <= 65535:
+        raise ValueError("port must be between 1024 and 65535.")
+    server = ThreadingHTTPServer((host, port), make_handler())
+    server.daemon_threads = True
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()

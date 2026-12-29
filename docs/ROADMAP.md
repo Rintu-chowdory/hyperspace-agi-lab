@@ -85,3 +85,17 @@
 ### Stage 7D closure note
 
 The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second limit without returning a plan. The API was reachable afterward, but the cause of the generation timeout is not proven. No further model benchmark is recommended on the current low-headroom machine. Stage 7D is closed as an inconclusive, documented attempt; human rubric scoring and manual plan-quality comparison remain open Stage 7 items.
+
+
+## Stage 8 — Local Python API (in progress)
+- [x] Add a dependency-free HTTP server and CLI entry point.
+- [x] Bind only to loopback addresses and reject public/LAN binds.
+- [x] Add health and project status endpoints.
+- [x] Add bounded read-only memory list, search, and detail endpoints.
+- [x] Add a validated planner proposal endpoint with explicit memory selection.
+- [x] Reject unknown fields, oversized bodies, invalid inputs, and unsupported content types.
+- [x] Keep plans proposal-only and map inference failures to controlled API responses.
+- [x] Add API contract and safety documentation.
+- [x] Add offline HTTP endpoint tests.
+- [x] Run a live local API smoke test for health, status, and read-only memory access; record results.
+- [ ] Review API error handling, privacy, and browser integration before adding dashboard-facing evaluation endpoints.
