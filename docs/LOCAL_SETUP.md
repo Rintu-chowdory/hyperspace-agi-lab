@@ -26,6 +26,12 @@ Use the same setting when launching the lab:
 
 The adapter accepts only HTTP localhost or RFC1918 private IPv4 addresses. It rejects public hosts and HTTPS endpoints, disables environment-configured HTTP proxies, and never uses a cloud fallback.
 
+To include only memories you deliberately select, pass one or more IDs to the inference command:
+
+    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab --prompt "What tools does my research project use?" --memory-id 1 --model qwen2.5:0.5b --max-tokens 96
+
+Repeat `--memory-id` to select more than one entry. The CLI reports which IDs were included. Missing IDs and prompts that exceed the size limit are rejected. No memory is loaded unless you explicitly provide an ID. Selected memory text is framed as reference data rather than instructions, but model output is still untrusted and must be reviewed.
+
 ## Local memory
 
 The memory store uses SQLite and defaults to:

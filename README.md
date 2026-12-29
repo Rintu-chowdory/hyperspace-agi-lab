@@ -17,13 +17,14 @@ A local-first research project exploring practical building blocks of general-pu
 
 1. **Inference adapter** — bounded requests to an explicitly local Ollama endpoint.
 2. **Persistent memory** — SQLite storage with explicit save, search, list, inspect, export, and delete commands.
-3. **Planner** — planned component; not yet implemented.
-4. **Research runner** — planned component; not yet implemented.
-5. **Safety layer** — refuses public model endpoints and keeps model-generated content out of command execution.
+3. **Explicit memory context** — selected memory IDs can be included in one inference request; nothing is loaded automatically.
+4. **Planner** — planned component; not yet implemented.
+5. **Research runner** — planned component; not yet implemented.
+6. **Safety layer** — refuses public model endpoints and keeps model-generated content out of command execution.
 
 ## Current status
 
-**Stages 1–3 implemented and tested.** The Ollama adapter has passed offline and live smoke tests. The SQLite memory store has automated tests for persistence, isolation, export, deletion, and database permissions. The planner and experiment runner have not yet been implemented.
+**Stages 1–3 plus the Stage 3.5 memory-context integration are implemented and tested.** The Ollama adapter has passed offline and live smoke tests. The SQLite memory store has automated tests for persistence, isolation, export, deletion, and database permissions. Inference includes saved memories only when their IDs are explicitly supplied. The planner and experiment runner have not yet been implemented.
 
 ## Run the offline tests
 
@@ -32,6 +33,8 @@ A local-first research project exploring practical building blocks of general-pu
 ## Run one bounded local prompt
 
     OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab --prompt "Explain what a hypothesis is in machine learning." --model qwen2.5:0.5b --max-tokens 96
+
+To explicitly add saved memory #1 to a single inference request, append `--memory-id 1`. You can select multiple memories by repeating the option, for example `--memory-id 1 --memory-id 3`. Without this option, no stored memories are loaded.
 
 ## Manage local memory
 
