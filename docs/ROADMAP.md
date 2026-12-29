@@ -64,7 +64,7 @@
 - [ ] Complete all three live cases; the full run did not complete on this CPU-only machine.
 - [ ] Improve small-model output quality and obtain human rubric scores.
 
-## Stage 7 — Planner quality diagnostics (in progress)
+## Stage 7 — Planner quality diagnostics (closed; quality inconclusive)
 - [x] Make the compact planner prompt request actionable descriptions and checkable success criteria.
 - [x] Add deterministic diagnostics for fallback/truncated output, possibly vague success criteria, and missing requirement phrases.
 - [x] Keep heuristic diagnostics separate from semantic quality scoring and human review.
@@ -87,7 +87,7 @@
 The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second limit without returning a plan. The API was reachable afterward, but the cause of the generation timeout is not proven. No further model benchmark is recommended on the current low-headroom machine. Stage 7D is closed as an inconclusive, documented attempt; human rubric scoring and manual plan-quality comparison remain open Stage 7 items.
 
 
-## Stage 8 — Local Python API (in progress)
+## Stage 8 — Local Python API (implemented; loopback-only development service)
 - [x] Add a dependency-free HTTP server and CLI entry point.
 - [x] Bind only to loopback addresses and reject public/LAN binds.
 - [x] Add health and project status endpoints.
@@ -123,7 +123,7 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 **Initial deployment:** public static site deployed at https://hyperspace-agi-lab.vercel.app/ from the GitHub `main` branch with `site/` as its root directory. Live checks confirm the site and stylesheet return HTTP 200 while public API paths return 404. No tunnel, reverse proxy, public API, or LAN binding is introduced. Follow-up: add automated static-site security checks and monitor Git-triggered deployments. Deployment status and URLs are recorded only after the platform confirms them.
 
 
-## Stage 11 — Advanced memory and evaluation intelligence (in progress)
+## Stage 11 — Advanced memory and evaluation intelligence (implemented)
 
 ### Stage 11A — Memory version history (implemented)
 - [x] Add an append-only prior-state table to the existing SQLite database with safe automatic schema creation.
@@ -184,7 +184,7 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Keep evaluation reports immutable and distinguish report-embedded reviews from browser-local annotations.
 - [x] Add persistence, validation, duplicate-link, report/case reference, API aggregation, and regression tests.
 
-### Planned follow-up stages
+### Stage 12 follow-up stages (implemented)
 - [x] Stage 12C — Memory-informed experiment suggestions with visible evidence and user approval; no automatic execution.
 - [x] Stage 12D — Human feedback analysis and progress reporting with sample counts and clear heuristic limitations.
 
@@ -199,7 +199,7 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Add a bounded local API endpoint with strict no-query contract and regression coverage.
 - [x] Document interpretation limits: user-entered metadata is unverified; runtime flags are not reasoning quality; no causal conclusions.
 
-### Planned Stage 13 follow-up
+### Stage 13 follow-up (implemented)
 - [x] Stage 13B — Explainable, advisory research-priority recommendations with evidence traceability and explicit human approval.
 - [x] Stage 13C — Historical comparison of repeated weaknesses across comparable cases/runs, with sample-size and comparability warnings.
 
@@ -223,3 +223,17 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Reject registration of rejected proposals and duplicate registration attempts.
 - [x] Display saved decisions and registration status in the research dashboard.
 - [x] Add storage and API tests for approval, rejection, persistence, immutable decisions, and idempotency safeguards.
+
+
+### Stage 14C — Final integration, security-boundary, and release review (implemented)
+- [x] Reconcile the README, architecture, API contract, stage results, and roadmap with the actual implemented behavior.
+- [x] Verify that the private API remains loopback-only, same-origin, bounded, and explicitly documented as unauthenticated/non-production.
+- [x] Verify local database, generated evaluation reports, secrets, and model artifacts are excluded from Git.
+- [x] Verify the public `site/` deployment remains separate from the private API, dashboard, Ollama, memory, and evaluation data.
+- [x] Run the complete offline Python and JavaScript regression suites plus syntax/compile/diff checks.
+- [x] Verify live local API health and headless dashboard rendering without invoking model inference or changing user research data.
+- [x] Freeze feature development at v1.0; future changes are maintenance-only.
+
+## Roadmap closure — v1.0
+
+The planned feature roadmap is complete and frozen. Stage 7's live planner-quality work remains inconclusive, and manual human rubric scoring/interactive acceptance tasks noted in earlier stage reports remain research limitations rather than silently completed claims. The current release does not establish AGI/ASI or reliable semantic reasoning improvement. Future work is limited to bug fixes, security/dependency maintenance, documentation corrections, and narrowly scoped reliability improvements. No Stage 15 is planned.

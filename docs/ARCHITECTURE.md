@@ -2,49 +2,35 @@
 
 ## Design goal
 
-Build a small, inspectable local research environment from independently testable components. Components communicate through narrow interfaces and pass structured data rather than executing arbitrary model-generated code.
+A small, inspectable, local-first research environment. Components exchange bounded structured data; model-generated text is treated as untrusted proposal content and is never executed as code.
 
-## Components
+## Components and data flow
 
-### 1. Local model adapter
-- Connect only to a configured local Ollama endpoint.
-- Expose a minimal generate interface.
-- Use explicit model names and bounded token/time limits.
-- Do not silently fall back to cloud providers.
+1. **Local model adapter** — sends bounded generation requests to an explicitly configured local/private Ollama endpoint. There is no hosted-provider fallback.
+2. **Memory store** — stores user-supplied notes in a private SQLite database outside the repository by default. Retrieval is explicit; only memory IDs selected for a request can enter its prompt.
+3. **Planner** — asks the local model for a constrained plan and validates its structure, fields, task count, and requirement mappings. It returns proposal data only.
+4. **Evaluation runner** — runs a documented set of bounded planner prompts only when the user explicitly invokes the local evaluation CLI with `--run-live`. It records configuration and runtime/structural diagnostics; it does not run arbitrary experiment code.
+5. **Research tracker** — stores goals, experiment metadata, evidence links, and immutable Stage 14 review decisions in the same private SQLite database. Registering an approved proposal creates a `planned` record only.
+6. **Research intelligence** — computes deterministic summaries, heuristic priorities, comparable-run diagnostics, and template-based cycle proposals from recorded data. These analysis endpoints are read-only.
+7. **Local API/dashboard** — serves the same-origin UI and API on loopback. The API exposes bounded data operations and local planner requests; it is not an authenticated multi-user service.
+8. **Public landing page** — `site/` is a separate static Vercel deployment. It does not connect to the local API, Ollama, memory database, or evaluation reports.
 
-### 2. Memory store
-- SQLite database stored outside the Git repository by default.
-- Store only user-approved notes and experiment records explicitly passed to the memory API or CLI.
-- Provide save, search, inspect, list, export, and delete operations.
-- Create owner-only database files where POSIX permissions are supported.
-- Refuse symbolic links as database paths.
-- Never store credentials, access tokens, or secrets.
+Typical research flow:
 
-### 3. Planner
-- Turn a goal into a proposed list of typed steps.
-- Distinguish information gathering from actions with side effects.
-- Require explicit human approval for all side-effecting steps.
-- Never evaluate model output as shell, Python, SQL, or JavaScript code.
+User goal → local planner proposal → human review → explicit local evaluation run → evidence link → descriptive analysis → research-cycle draft → human edits and approves/rejects → optional one-time registration as a `planned` experiment → separate manual evaluation action.
 
-### 4. Experiment runner
-- Execute only allow-listed, bounded experiment functions.
-- Enforce limits for runtime, memory, input size, and output size.
-- Record configuration, model identifier, metrics, and errors.
-- Keep datasets and generated artifacts out of Git unless deliberately curated.
+## Security boundaries
 
-### 5. Safety boundary
-- Network access disabled by default except the explicitly configured local Ollama endpoint.
-- No P2P participation, proxying, relaying, staking, wallets, or compute sharing.
-- No automatic startup services or background daemons.
-- No access to unrelated projects, workflows, credentials, or personal files.
+- API bind addresses are restricted to loopback. No CORS access is enabled.
+- The API has no authentication, TLS, or rate limiting. Do not tunnel, proxy, forward, or expose it to a LAN/public network.
+- Request bodies, planner inputs, memory IDs, evaluation reports, and static assets have explicit bounds and validation.
+- Evaluation history responses are redacted; raw reports stay local and are excluded from Git.
+- Static dashboard files are served only from the fixed `web/` directory, with path containment checks, regular-file checks, a per-file size limit, restrictive content security policy, and `nosniff` headers.
+- SQLite database directories/files are owner-restricted where POSIX permissions are supported. Data is not encrypted.
+- No arbitrary command execution, generated-code execution, autonomous file editing, P2P participation, proxy/relay, wallet, staking, or distributed compute is implemented.
 
-## Data flow
+## Interpretation limits
 
-User goal -> planner proposal -> human review -> approved bounded experiment -> local model adapter -> evaluation -> local result record.
+Structural plan validity, exact-phrase checks, lexical search/suggestion scores, diagnostic flags, heuristic priority points, and repeated terms are not semantic reasoning measures. Human ratings are subjective and sample-dependent. Deterministic research-cycle drafts are templates, not autonomous discoveries. Nothing in this project demonstrates AGI or ASI.
 
-Memory retrieval may provide context to the planner in a future, explicitly enabled feature, but memory content is currently standalone data and never executable instructions.
-
-
-## Local HTTP API (Stage 8 foundation)
-
-A standard-library HTTP server exposes a narrow loopback-only interface for dashboard development. It provides health/status, read-only memory list/search/detail, and validated planner proposal endpoints. It does not expose memory mutation, arbitrary file access, command execution, or public network binding. Planner requests can include memory only by explicit IDs. The API is a local development interface, not a production multi-user service; it has no authentication, TLS, or rate limiting. See `docs/API.md`.
+See `docs/API.md` for endpoint contracts and `docs/LOCAL_SETUP.md` for local data handling.

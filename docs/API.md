@@ -26,6 +26,16 @@ Stop with Ctrl+C. The server is foreground-only and does not install or enable a
 | GET | /api/evaluations?limit=20&offset=0 | List sanitised evaluation summaries |
 | GET | /api/evaluations/{report_id} | Read one sanitised evaluation summary |
 | POST | /api/plans | Generate one validated, proposal-only plan |
+| GET | /api/research/insights | Read-only descriptive research history |
+| GET | /api/research/priorities | Read-only heuristic priority recommendations |
+| GET | /api/research/improvement | Read-only comparable-run analysis |
+| GET | /api/research/orchestration | Read-only deterministic research-cycle drafts and saved decisions |
+| GET/POST/PUT | /api/research/goals | List/create goals and update goal status (PUT uses `/api/research/goals/{id}/status`) |
+| GET/POST/PUT | /api/research/experiments | List/create experiments and update status (PUT uses `/api/research/experiments/{id}/status`) |
+| GET/POST | /api/research/experiments/{id}/evidence | Read/link selected local evaluation evidence |
+| POST | /api/research/suggestions | Draft suggestions from explicitly selected memories |
+| POST | /api/research/cycle-decisions | Save one immutable approval/rejection decision |
+| POST | /api/research/cycle-decisions/{decision_id}/register | Register an approved proposal once as a planned experiment |
 
 Example health check:
 
@@ -228,3 +238,8 @@ The orchestration output is deterministic and template-based; it is not model-ge
 `POST /api/research/cycle-decisions` stores an immutable human decision for one proposal. Required JSON fields: `proposal_id`, `goal_id`, `title`, `hypothesis`, `method`, and `decision` (`approved` or `rejected`); optional `rationale` is limited to 1,000 characters. The title, hypothesis, method, and rationale are validated and saved as the reviewed snapshot. A proposal can receive only one decision; duplicate decisions return HTTP 409. Decisions are retained in the private SQLite database and included as `decisions` in the orchestration response.
 
 `POST /api/research/cycle-decisions/{decision_id}/register` accepts an empty JSON object. It creates a `planned` research experiment only if the saved decision is `approved`. Rejected or missing decisions cannot be registered. A decision can be registered only once; repeated registration returns HTTP 409. The response explicitly includes `executed: false`. Registration never calls a model or runs an evaluation. Evaluation execution remains a separate manual CLI action. The API remains loopback-only.
+
+
+## Release boundary (v1.0)
+
+The Stage 14C release review closes the planned feature roadmap. The API remains a single-user local development interface, not a production service. Keep it on loopback. The static public website is not a deployment target for this API or dashboard. Future maintenance should preserve these boundaries and avoid treating heuristic outputs as semantic capability measures.
