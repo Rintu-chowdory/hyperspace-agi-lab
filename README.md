@@ -19,12 +19,12 @@ A local-first research project exploring practical building blocks of general-pu
 2. **Persistent memory** — SQLite storage with explicit save, search, list, inspect, export, and delete commands.
 3. **Explicit memory context** — selected memory IDs can be included in one inference request; nothing is loaded automatically.
 4. **Read-only planner** — asks the local model for a bounded, validated JSON plan; proposals are never executed.
-5. **Research evaluation runner** — sequential, opt-in local runs with latency/resource metadata and human-review scoring fields.
+5. **Research evaluation runner** — sequential, opt-in local runs with latency/resource metadata, human-review scoring fields, and transparent exact-phrase requirement checks.
 6. **Safety layer** — refuses public model endpoints and keeps model-generated content out of command execution.
 
 ## Current status
 
-**Stages 1–5 (read-only planning and evaluation infrastructure) are implemented and tested.** The Ollama adapter has passed offline and live smoke tests. The SQLite memory store has automated tests for persistence, isolation, export, deletion, and database permissions. Inference includes saved memories only when their IDs are explicitly supplied. Stage 5 includes three documented planning cases and a sequential evaluation CLI. All three cases have completed live runs (3 structurally valid plans, 0 runtime failures); human rubric scoring remains pending. See docs/STAGE5_RESULTS.md.
+**Stages 1–5 (read-only planning and evaluation infrastructure) are implemented and tested.** The Ollama adapter has passed offline and live smoke tests. The SQLite memory store has automated tests for persistence, isolation, export, deletion, and database permissions. Inference includes saved memories only when their IDs are explicitly supplied. Stage 5 includes three documented planning cases and a sequential evaluation CLI. All three cases have completed Stage 5 live runs (3 structurally valid plans, 0 runtime failures). Stage 6 passes case-specific requirements into the planner and reports exact-phrase presence separately; this heuristic is not semantic validation. A fresh live Stage 6 evaluation and human rubric scoring remain pending. See docs/STAGE5_RESULTS.md.
 
 ## Run the offline tests
 

@@ -38,9 +38,22 @@ def evaluate_case(case: dict[str, Any], planner: Planner, *, model: str,
         "human_review": {"required": True, "scored": False, "score_0_to_10": None, "notes": ""},
     }
     try:
+        requirements = case.get("expected_properties", [])
         plan = planner.create_plan(case["goal"], model=model, max_tokens=max_tokens,
-                                   memory_ids=memory_ids or [])
-        result.update(status="valid_plan", plan=plan.to_dict())
+                                   memory_ids=memory_ids or [], requirements=requirements)
+        plan_text = " ".join([plan.summary, *(task.title + " " + task.description + " " + task.success_criteria for task in plan.tasks), *plan.assumptions, *plan.risks]).casefold()
+        matched = [item for item in requirements if item.casefold() in plan_text]
+        missing = [item for item in requirements if item.casefold() not in plan_text]
+        result.update(
+            status="valid_plan", plan=plan.to_dict(),
+            requirement_check={
+                "method": "exact_phrase_presence_only_not_semantic_validation",
+                "required_count": len(requirements),
+                "matched_phrases": matched,
+                "missing_phrases": missing,
+                "status": "all_phrases_present" if not missing else "needs_human_review",
+            },
+        )
     except Exception as exc:
         result["error"] = f"{type(exc).__name__}: {exc}"
     after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss

@@ -43,3 +43,8 @@ Maximum: 10 points. Record notes and failure modes; do not let a numeric score r
 ## Current status
 
 The test cases, scoring rubric, and sequential evaluation runner are implemented and covered by offline unit tests. All three live cases have now run successfully with qwen2.5:0.5b: 3 structurally valid plans, 0 runtime failures, and approximately 187.58 seconds total wall time. The plans still omit several case-specific constraints and verification steps; structural validity is not task-quality success. See docs/STAGE5_RESULTS.md for the preliminary case-by-case review. Human rubric scores remain pending and must not be inferred from the valid-plan count. Process CPU/RSS figures describe the evaluation CLI process, not the separate Ollama model runner.
+
+
+## Stage 6 requirement checks
+
+Each evaluation case now passes its `expected_properties` into the planner prompt as explicit requirements. The evaluation report records which exact phrases appear in the generated plan and which are missing. This is deliberately a transparent string-presence heuristic only: a phrase being present does not prove that the plan satisfies it, and a missing phrase does not prove the idea is absent in different wording. Human review and rubric scoring remain necessary.

@@ -96,6 +96,24 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(client.generate.call_args.kwargs["num_batch"], 64)
         self.assertEqual(client.generate.call_args.kwargs["num_thread"], 2)
 
+    def test_requirements_are_included_as_explicit_constraints(self):
+        client = unittest.mock.Mock()
+        client.generate.return_value = GenerationResult(
+            model="qwen2.5:0.5b", response=json.dumps(VALID), done=True, total_duration_ns=123
+        )
+        Planner(client).create_plan("Improve tests", requirements=["API compatibility", "regression tests"])
+        prompt = client.generate.call_args.kwargs["prompt"]
+        self.assertIn("REQUIREMENTS (include these exact phrases", prompt)
+        self.assertIn("API compatibility", prompt)
+        self.assertIn("regression tests", prompt)
+
+    def test_requirements_are_bounded(self):
+        planner = Planner(unittest.mock.Mock())
+        with self.assertRaises(ValueError):
+            planner.create_plan("Goal", requirements=["x" * 121])
+        with self.assertRaises(ValueError):
+            planner.create_plan("Goal", requirements=["ok"] * 11)
+
     def test_goal_validation(self):
         planner = Planner(unittest.mock.Mock())
         with self.assertRaises(ValueError):

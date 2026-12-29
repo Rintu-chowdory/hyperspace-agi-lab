@@ -52,3 +52,12 @@
 - [x] Implement opt-in sequential evaluation CLI, local report output, and offline tests.
 - [x] Run all three evaluation cases sequentially on the local model.
 - [ ] Obtain human rubric scores for all three plans; structural validity is not a quality score.
+
+
+## Stage 6 — Constraint-aware planner quality (implemented, automated checks)
+- [x] Pass case-specific requirements explicitly into the local planner prompt.
+- [x] Bound requirement count and length before inference.
+- [x] Record exact-phrase presence checks separately from structural validity.
+- [x] Label phrase checks as heuristic evidence, not semantic validation or human scoring.
+- [x] Add regression tests for requirement propagation and missing-phrase reporting.
+- [ ] Run the three live cases again and review output quality; human rubric scoring remains separate.

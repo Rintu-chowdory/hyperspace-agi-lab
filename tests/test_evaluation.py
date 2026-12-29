@@ -25,7 +25,7 @@ class EvaluationTests(unittest.TestCase):
             inference_duration_ns=123,
         )
         report = run_evaluation(
-            [{"id": "dashboard", "goal": "Build a dashboard", "expected_properties": ["local"]}],
+            [{"id": "dashboard", "goal": "Build a dashboard", "expected_properties": ["local", "verification"]}],
             planner, model="qwen2.5:0.5b", max_tokens=96, timeout=120,
         )
         self.assertEqual(report["summary"]["valid_plans"], 1)
@@ -33,6 +33,8 @@ class EvaluationTests(unittest.TestCase):
         self.assertIsNone(report["results"][0]["human_review"]["score_0_to_10"])
         self.assertGreater(report["results"][0]["metrics"]["wall_duration_ns"], 0)
         self.assertFalse(report["execution_performed"])
+        self.assertEqual(report["results"][0]["requirement_check"]["status"], "needs_human_review")
+        self.assertEqual(report["results"][0]["requirement_check"]["missing_phrases"], ["local", "verification"])
 
     def test_failed_case_is_recorded_without_aborting_report(self):
         planner = Mock()
