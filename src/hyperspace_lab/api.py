@@ -306,6 +306,7 @@ def make_handler(
                             }})
                     priorities = recommend_research_priorities(goals, experiments, evidence)
                     result = build_research_orchestration(goals, experiments, priorities)
+                    result["decisions"] = research.list_cycle_decisions(100)
                 except ValueError as exc:
                     self._error(400, "invalid_query", str(exc))
                     return
@@ -560,6 +561,48 @@ def make_handler(
                 return
 
             path = urlsplit(self.path).path
+            decision_register = re.fullmatch(r"/api/research/cycle-decisions/([0-9]+)/register", path)
+            if decision_register:
+                try:
+                    payload = self._read_body()
+                    if payload:
+                        raise APIRequestError("Registration accepts an empty JSON object only.")
+                    experiment = research.register_approved_cycle(int(decision_register.group(1)))
+                except ResearchConflict as exc:
+                    self._error(409, "research_conflict", str(exc))
+                    return
+                except ResearchError as exc:
+                    self._error(404, "decision_not_found", str(exc))
+                    return
+                except (APIRequestError, ValueError, TypeError) as exc:
+                    self._error(400, "invalid_request", str(exc))
+                    return
+                self._send(201, {"experiment": experiment, "executed": False})
+                return
+            if path == "/api/research/cycle-decisions":
+                try:
+                    payload = self._read_body()
+                    required = {"proposal_id", "goal_id", "title", "hypothesis", "method", "decision"}
+                    allowed = required | {"rationale"}
+                    if set(payload) - allowed or not required.issubset(payload):
+                        raise APIRequestError("Required fields: proposal_id, goal_id, title, hypothesis, method, decision; optional: rationale.")
+                    goal_id = payload["goal_id"]
+                    if isinstance(goal_id, bool) or not isinstance(goal_id, int) or goal_id < 1:
+                        raise APIRequestError("goal_id must be a positive integer.")
+                    item = research.create_cycle_decision(payload["proposal_id"], goal_id,
+                        payload["title"], payload["hypothesis"], payload["method"],
+                        payload["decision"], payload.get("rationale", ""))
+                except ResearchConflict as exc:
+                    self._error(409, "research_conflict", str(exc))
+                    return
+                except ResearchError as exc:
+                    self._error(404, "goal_not_found", str(exc))
+                    return
+                except (APIRequestError, ValueError, TypeError) as exc:
+                    self._error(400, "invalid_request", str(exc))
+                    return
+                self._send(201, item)
+                return
             if path == "/api/research/suggestions":
                 try:
                     payload = self._read_body()

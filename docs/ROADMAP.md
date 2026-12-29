@@ -214,3 +214,12 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Require explicit human review; no cycle draft is persisted, registered, approved, or executed.
 - [x] Add unit and API regression coverage for output shape, approval flags, and disabled actions.
 - [x] Document that drafts are deterministic templates, not autonomous discoveries or evidence of AGI/ASI.
+
+### Stage 14B — Explicit review, decision history, and planned registration (implemented)
+- [x] Add persistent immutable approval/rejection records in the existing private SQLite database.
+- [x] Allow the reviewer to edit title, hypothesis, method, and rationale before making a decision.
+- [x] Require a saved `approved` decision before registering a proposal.
+- [x] Register approved proposals exactly once as `planned` experiments; never execute them.
+- [x] Reject registration of rejected proposals and duplicate registration attempts.
+- [x] Display saved decisions and registration status in the research dashboard.
+- [x] Add storage and API tests for approval, rejection, persistence, immutable decisions, and idempotency safeguards.

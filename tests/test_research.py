@@ -63,6 +63,36 @@ class ResearchStoreTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.store.link_evaluation_evidence(experiment["id"], "evaluation_20261229T190046Z", case_ids)
 
+    def test_cycle_decisions_persist_and_only_approved_can_register_once(self):
+        goal = self.store.create_goal("Orchestrate research")
+        rejected = self.store.create_cycle_decision("proposal-reject", goal["id"], "Rejected idea",
+            "A hypothesis", "A method", "rejected", "Insufficient controls.")
+        with self.assertRaises(ResearchConflict):
+            self.store.register_approved_cycle(rejected["id"])
+        approved = self.store.create_cycle_decision("proposal-approve", goal["id"], "Approved idea",
+            "A testable hypothesis", "A bounded method", "approved", "Design reviewed.")
+        reopened = ResearchStore(self.path)
+        history = reopened.list_cycle_decisions()
+        self.assertEqual(len(history), 2)
+        self.assertEqual(next(x for x in history if x["id"] == approved["id"])["decision"], "approved")
+        experiment = reopened.register_approved_cycle(approved["id"])
+        self.assertEqual(experiment["status"], "planned")
+        self.assertEqual(experiment["title"], "Approved idea")
+        self.assertEqual(reopened.list_cycle_decisions()[0]["registered_experiment_id"], experiment["id"])
+        with self.assertRaises(ResearchConflict):
+            reopened.register_approved_cycle(approved["id"])
+
+    def test_cycle_decision_is_immutable_and_validated(self):
+        goal = self.store.create_goal("Review proposal")
+        self.store.create_cycle_decision("proposal-1", goal["id"], "Valid title", "Valid hypothesis",
+                                         "Valid method", "approved")
+        with self.assertRaises(ResearchConflict):
+            self.store.create_cycle_decision("proposal-1", goal["id"], "Changed title", "Changed hypothesis",
+                                             "Changed method", "rejected")
+        for decision in ("pending", "approve", ""):
+            with self.subTest(decision=decision), self.assertRaises(ValueError):
+                self.store.create_cycle_decision("proposal-"+decision, goal["id"], "Title", "Hypothesis", "", decision)
+
     def test_validation_rejects_bad_values(self):
         with self.assertRaises(ValueError):
             self.store.create_goal(" ")

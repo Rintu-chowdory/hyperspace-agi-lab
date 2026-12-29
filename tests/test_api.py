@@ -105,6 +105,33 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 404)
         self.assertEqual(body["error"]["code"], "not_found")
 
+    def test_cycle_decision_api_requires_explicit_approval_before_registration(self):
+        status, goal = self.post_json("/api/research/goals", {"title": "Approval workflow goal"})
+        self.assertEqual(status, 201)
+        base = {"proposal_id": "proposal-api-1", "goal_id": goal["id"], "title": "Reviewed experiment",
+                "hypothesis": "A measurable hypothesis", "method": "A bounded test"}
+        status, decision = self.post_json("/api/research/cycle-decisions", {**base, "decision": "rejected"})
+        self.assertEqual(status, 201)
+        status, _, error = self.request("POST", f"/api/research/cycle-decisions/{decision['id']}/register",
+                                        json.dumps({}).encode(), {"Content-Type": "application/json"})
+        self.assertEqual(status, 409)
+        self.assertEqual(error["error"]["code"], "research_conflict")
+
+        approved_base = {**base, "proposal_id": "proposal-api-2"}
+        status, approved = self.post_json("/api/research/cycle-decisions", {**approved_base, "decision": "approved"})
+        self.assertEqual(status, 201)
+        status, _, registered = self.request("POST", f"/api/research/cycle-decisions/{approved['id']}/register",
+                                              json.dumps({}).encode(), {"Content-Type": "application/json"})
+        self.assertEqual(status, 201)
+        self.assertEqual(registered["experiment"]["status"], "planned")
+        self.assertFalse(registered["executed"])
+        status, _, duplicate = self.request("POST", f"/api/research/cycle-decisions/{approved['id']}/register",
+                                             json.dumps({}).encode(), {"Content-Type": "application/json"})
+        self.assertEqual(status, 409)
+        status, _, duplicate_decision = self.request("POST", "/api/research/cycle-decisions",
+            json.dumps({**approved_base, "decision": "rejected"}).encode(), {"Content-Type": "application/json"})
+        self.assertEqual(status, 409)
+
     def test_research_orchestration_endpoint_returns_read_only_human_gated_cycle(self):
         status, _, goal = self.request("POST", "/api/research/goals",
             json.dumps({"title": "Orchestration goal"}).encode(), {"Content-Type": "application/json"})

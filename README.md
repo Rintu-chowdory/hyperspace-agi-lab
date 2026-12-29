@@ -134,4 +134,4 @@ The local dashboard API now exposes a read-only descriptive history endpoint at 
 
 ## Stage 14A — Human-gated research orchestration
 
-The local dashboard assembles deterministic, read-only research-cycle drafts from recorded goals and explainable priorities. No inference, registration, record mutation, or evaluation execution occurs. See `docs/STAGE14_RESULTS.md`.
+The local dashboard assembles deterministic research-cycle drafts from recorded goals and explainable priorities. Stage 14B adds editable review, immutable approval/rejection history, and explicit one-time registration of approved proposals as `planned` experiments. Nothing executes automatically; evaluation runs remain separate manual actions. See `docs/STAGE14_RESULTS.md`.

@@ -99,6 +99,21 @@ class ResearchStore:
                 FOREIGN KEY(experiment_id) REFERENCES research_experiments(id) ON DELETE RESTRICT
             )""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_research_evidence_experiment ON research_evidence(experiment_id, id DESC)")
+            db.execute("""CREATE TABLE IF NOT EXISTS research_cycle_decisions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                proposal_id TEXT NOT NULL UNIQUE,
+                goal_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                hypothesis TEXT NOT NULL,
+                method TEXT NOT NULL DEFAULT '',
+                decision TEXT NOT NULL CHECK(decision IN ('approved','rejected')),
+                rationale TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                registered_experiment_id INTEGER UNIQUE,
+                FOREIGN KEY(goal_id) REFERENCES research_goals(id) ON DELETE RESTRICT,
+                FOREIGN KEY(registered_experiment_id) REFERENCES research_experiments(id) ON DELETE RESTRICT
+            )""")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_research_cycle_decisions_goal ON research_cycle_decisions(goal_id, id DESC)")
 
     @staticmethod
     def _clean_text(value: str, field: str, maximum: int, *, required: bool = False) -> str:
@@ -215,6 +230,60 @@ class ResearchStore:
                        (status, outcome, notes, now, experiment_id))
             updated = db.execute("SELECT * FROM research_experiments WHERE id = ?", (experiment_id,)).fetchone()
         return dict(updated)
+
+    def create_cycle_decision(self, proposal_id: str, goal_id: int, title: str,
+                              hypothesis: str, method: str, decision: str,
+                              rationale: str = "") -> dict[str, object]:
+        if not isinstance(proposal_id, str) or not proposal_id.strip() or len(proposal_id) > 200:
+            raise ValueError("proposal_id must be a non-empty string up to 200 characters.")
+        goal_id = self._positive_id(goal_id)
+        title = self._clean_text(title, "title", MAX_TITLE, required=True)
+        hypothesis = self._clean_text(hypothesis, "hypothesis", MAX_DESCRIPTION, required=True)
+        method = self._clean_text(method, "method", MAX_DESCRIPTION)
+        if decision not in {"approved", "rejected"}:
+            raise ValueError("decision must be approved or rejected.")
+        rationale = self._clean_text(rationale, "rationale", 1000)
+        now = _now()
+        with self._connection() as db:
+            if db.execute("SELECT 1 FROM research_goals WHERE id = ?", (goal_id,)).fetchone() is None:
+                raise ResearchError("Research goal not found.")
+            try:
+                cursor = db.execute("""INSERT INTO research_cycle_decisions
+                    (proposal_id, goal_id, title, hypothesis, method, decision, rationale, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (proposal_id.strip(), goal_id, title, hypothesis, method, decision, rationale, now))
+            except sqlite3.IntegrityError as exc:
+                raise ResearchConflict("A decision already exists for this proposal. Decisions are immutable.") from exc
+            row = db.execute("SELECT * FROM research_cycle_decisions WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        return dict(row)
+
+    def list_cycle_decisions(self, limit: int = 100) -> list[dict[str, object]]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100.")
+        with self._connection() as db:
+            rows = db.execute("SELECT * FROM research_cycle_decisions ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(row) for row in rows]
+
+    def register_approved_cycle(self, decision_id: int) -> dict[str, object]:
+        decision_id = self._positive_id(decision_id)
+        now = _now()
+        with self._connection() as db:
+            decision = db.execute("SELECT * FROM research_cycle_decisions WHERE id = ?", (decision_id,)).fetchone()
+            if decision is None:
+                raise ResearchError("Research cycle decision not found.")
+            if decision["decision"] != "approved":
+                raise ResearchConflict("Only an explicitly approved proposal can be registered.")
+            if decision["registered_experiment_id"] is not None:
+                raise ResearchConflict("This approved proposal has already been registered.")
+            cursor = db.execute("""INSERT INTO research_experiments
+                (goal_id, title, hypothesis, method, status, outcome, notes, created_at, updated_at)
+                VALUES (?, ?, ?, ?, 'planned', '', ?, ?, ?)""",
+                (decision["goal_id"], decision["title"], decision["hypothesis"], decision["method"],
+                 f"Registered from approved research cycle decision #{decision_id}.", now, now))
+            experiment = db.execute("SELECT * FROM research_experiments WHERE id = ?", (cursor.lastrowid,)).fetchone()
+            db.execute("UPDATE research_cycle_decisions SET registered_experiment_id = ? WHERE id = ?",
+                       (cursor.lastrowid, decision_id))
+        return dict(experiment)
 
     def link_evaluation_evidence(self, experiment_id: int, report_id: str,
                                  case_ids: list[str], note: str = "") -> dict[str, object]:
