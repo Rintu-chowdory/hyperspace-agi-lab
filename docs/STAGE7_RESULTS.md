@@ -13,12 +13,28 @@
 - `PYTHONPATH=src python3 -m unittest discover -s tests -v`: 39 tests passed.
 - `git diff --check`: passed.
 
-## Live smoke test
+## Local Ollama availability check
 
-A single `dashboard-local` run was attempted on 2026-12-29 using `qwen2.5:0.5b`, 96 max tokens, and a 120-second timeout. It failed before generating a plan because the local Ollama endpoint at `http://172.17.0.1:11434` did not respond within the timeout (`OllamaConnectionError`). The report is intentionally kept in the ignored local `experiments/results/` directory and is not committed.
+- Ollama service was active and its API at `http://172.17.0.1:11434` returned HTTP 200 for `/api/tags`.
+- The service was not listening on `127.0.0.1:11434`; the project uses the correct bridge address.
+- Earlier generation requests in the service log included HTTP 500 responses and long runtimes. At the time of diagnosis, system load was high and an unrelated package/dependency installation was active. This is a plausible contributor, not a confirmed root cause.
+- A minimal `qwen2.5:0.5b` generation request subsequently succeeded: HTTP 200 in 14.48 seconds and returned the expected `LOCAL_INFERENCE_OK` response.
+- No Ollama service configuration was changed, and no model was downloaded.
 
-This is an infrastructure/availability failure, not evidence that the revised prompt improved or worsened plan quality. No additional live runs were started to avoid adding load to the machine. Ollama configuration and service settings were not changed.
+## Revised-prompt live smoke test
+
+One `dashboard-local` evaluation was completed on 2026-12-29 using `qwen2.5:0.5b`, 64 max tokens, and a 120-second timeout.
+
+- Result: 1 structurally valid plan, 0 runtime failures.
+- Wall time: approximately 79.97 seconds.
+- Exact requirement phrases matched: 0 of 4 (`separate data access`, `local-only`, `verification`, `proposal only`).
+- The planner used safe defaults/truncation and produced only one generic task (`Review proposed goal`) with a generic success criterion.
+- Diagnostics flagged fallback/truncation, potentially vague success criteria, and missing requirement phrases.
+- No semantic score was assigned; human review remains required.
+- The local report is `experiments/results/evaluation_20261229T194504Z.json` and remains ignored by Git because it contains prompt/model output.
+
+This confirms the endpoint can generate locally, but it does **not** demonstrate improved planning quality. The output remains inadequate for the dashboard goal. The earlier failed live attempt was an availability failure; this later run supersedes it as the current smoke-test result.
 
 ## Current conclusion
 
-Stage 7 code and offline tests are implemented, but live quality improvement is **not yet demonstrated**. The next live run should happen only after the local Ollama endpoint is confirmed responsive. Then compare the generated plan with the Stage 6 baseline and complete human rubric scoring. Do not interpret deterministic flags or exact-phrase checks as semantic quality scores.
+Stage 7 code and offline tests are implemented, and one live smoke test has now completed. The revised prompt did not produce a useful plan on the current small model in this run. Next, manually compare this result with the Stage 6 baseline, then investigate a more reliable bounded output protocol or a multi-pass approach before spending time on another full evaluation. Do not interpret deterministic flags or exact-phrase checks as semantic quality scores, and do not claim AGI/ASI capability.

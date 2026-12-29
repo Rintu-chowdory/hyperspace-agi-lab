@@ -69,6 +69,6 @@
 - [x] Add deterministic diagnostics for fallback/truncated output, possibly vague success criteria, and missing requirement phrases.
 - [x] Keep heuristic diagnostics separate from semantic quality scoring and human review.
 - [x] Add regression tests for the new diagnostics.
-- [ ] Record one live smoke test using the revised prompt.
+- [x] Record one live smoke test using the revised prompt (`docs/STAGE7_RESULTS.md`).
 - [ ] Review the generated plan manually and compare it with the Stage 6 baseline.
 - [ ] Decide whether a larger local model or a multi-pass approach is justified by measured results.
