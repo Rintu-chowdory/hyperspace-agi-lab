@@ -38,3 +38,21 @@ This confirms the endpoint can generate locally, but it does **not** demonstrate
 ## Current conclusion
 
 Stage 7 code and offline tests are implemented, and one live smoke test has now completed. The revised prompt did not produce a useful plan on the current small model in this run. Next, manually compare this result with the Stage 6 baseline, then investigate a more reliable bounded output protocol or a multi-pass approach before spending time on another full evaluation. Do not interpret deterministic flags or exact-phrase checks as semantic quality scores, and do not claim AGI/ASI capability.
+
+## Stage 7A + 7B — strict task protocol and deterministic validation
+
+Implemented after the initial Stage 7 smoke test:
+
+- Replaced the one-task/fallback-friendly labeled format with a strict format containing 2–4 consecutively numbered task blocks.
+- Each task must include a title, concrete description, observable success criterion, and a COVERS_n requirement-ID list.
+- Requirements are assigned stable IDs (R1, R2, ...). The parser rejects unknown IDs, missing coverage, duplicate mappings, and duplicate task titles.
+- Removed silent safe-default generation from the labeled parser. Missing task blocks or fields now fail closed with PlanningError.
+- JSON responses are subject to the same 2–4 task and requirement-coverage checks.
+- Added deterministic evaluation flags for out-of-range task counts, duplicate task titles, and invalid/missing requirement mappings.
+- Requirement-ID mapping is explicitly model-reported metadata, not proof that the content semantically satisfies the requirement.
+- Increased planner/evaluation default output budget from 96 to 192 tokens to allow the required multi-task response. The cap remains bounded and configurable.
+- Plans remain proposals only; no task execution, shell access, file mutation, or external actions were added.
+
+Offline verification: 45 tests passed; compile check passed.
+
+The first live evaluation attempt using the new protocol (qwen2.5:0.5b, 192 max tokens) timed out after 120 seconds. Ollama logged HTTP 500 after 2 minutes. The evaluation recorded one failed case and no plan. This is a local inference/runtime limitation, not a planner-quality result. The report remains local at experiments/results/evaluation_20261229T195519Z.json. No service configuration was changed.

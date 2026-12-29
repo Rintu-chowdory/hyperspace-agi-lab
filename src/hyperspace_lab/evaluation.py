@@ -58,6 +58,17 @@ def evaluate_case(case: dict[str, Any], planner: Planner, *, model: str,
             quality_flags.append("success_criteria_may_be_too_vague")
         if missing:
             quality_flags.append("one_or_more_required_phrases_missing")
+        if not 2 <= len(plan.tasks) <= 4:
+            quality_flags.append("task_count_outside_required_range")
+        normalized_titles = [task.title.casefold().strip() for task in plan.tasks]
+        if len(normalized_titles) != len(set(normalized_titles)):
+            quality_flags.append("duplicate_task_titles_detected")
+        expected_ids = [f"R{index}" for index in range(1, len(requirements) + 1)]
+        mapped_ids = [requirement_id for task in plan.tasks for requirement_id in task.requirement_ids]
+        missing_ids = [requirement_id for requirement_id in expected_ids if requirement_id not in mapped_ids]
+        unknown_ids = [requirement_id for requirement_id in mapped_ids if requirement_id not in expected_ids]
+        if missing_ids or unknown_ids or len(mapped_ids) != len(set(mapped_ids)):
+            quality_flags.append("requirement_id_mapping_incomplete_or_invalid")
         result.update(
             status="valid_plan", plan=plan.to_dict(),
             requirement_check={
@@ -67,10 +78,19 @@ def evaluate_case(case: dict[str, Any], planner: Planner, *, model: str,
                 "missing_phrases": missing,
                 "status": "all_phrases_present" if not missing else "needs_human_review",
             },
+            requirement_mapping={
+                "method": "model_reported_id_mapping_not_semantic_validation",
+                "expected_ids": expected_ids,
+                "mapped_ids": mapped_ids,
+                "missing_ids": missing_ids,
+                "unknown_ids": unknown_ids,
+            },
             quality_diagnostics={
                 "review_required": bool(quality_flags),
                 "flags": quality_flags,
                 "task_count": len(plan.tasks),
+                "task_count_within_range": 2 <= len(plan.tasks) <= 4,
+                "duplicate_task_titles_detected": "duplicate_task_titles_detected" in quality_flags,
                 "fallbacks_or_truncation_detected": used_fallbacks,
                 "possibly_vague_success_criteria": vague_success,
                 "method": "deterministic_heuristics_only_not_semantic_quality_scoring",

@@ -10,7 +10,7 @@ The evaluation runner is opt-in and sequential. First list the case IDs without 
 
 Run one case (recommended on low-resource systems):
 
-    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.eval_cli --case dashboard-local --model qwen2.5:0.5b --max-tokens 96 --timeout 120 --run-live
+    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.eval_cli --case dashboard-local --model qwen2.5:0.5b --max-tokens 192 --timeout 120 --run-live
 
 Omit --case to run all cases in sequence. --run-live is mandatory for model inference. Reports default to experiments/results/ and are Git-ignored. You can choose a different location with --output.
 
@@ -48,3 +48,10 @@ The test cases, scoring rubric, and sequential evaluation runner are implemented
 ## Stage 6 requirement checks
 
 Each evaluation case now passes its `expected_properties` into the planner prompt as explicit requirements. The evaluation report records which exact phrases appear in the generated plan and which are missing. This is deliberately a transparent string-presence heuristic only: a phrase being present does not prove that the plan satisfies it, and a missing phrase does not prove the idea is absent in different wording. Human review and rubric scoring remain necessary.
+
+
+## Stage 7A/7B strict response validation
+
+The planner now requires 2–4 numbered task blocks. Each task has a title, description, observable success criterion, and requirement IDs. The parser rejects incomplete blocks, duplicate task titles, unknown IDs, duplicate mappings, and missing requirement coverage. Requirement mappings are model-reported metadata only; they do not prove semantic satisfaction. Evaluation diagnostics also flag task counts outside the allowed range and malformed mappings.
+
+The Stage 7A/7B live smoke test on qwen2.5:0.5b with 192 max tokens timed out after 120 seconds. See docs/STAGE7_RESULTS.md. Offline tests passed, but live quality improvement has not been demonstrated.

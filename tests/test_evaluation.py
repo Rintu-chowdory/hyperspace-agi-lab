@@ -39,6 +39,8 @@ class EvaluationTests(unittest.TestCase):
         self.assertTrue(diagnostics["review_required"])
         self.assertIn("one_or_more_required_phrases_missing", diagnostics["flags"])
         self.assertEqual(diagnostics["task_count"], 1)
+        self.assertFalse(diagnostics["task_count_within_range"])
+        self.assertIn("task_count_outside_required_range", diagnostics["flags"])
         self.assertEqual(diagnostics["method"], "deterministic_heuristics_only_not_semantic_quality_scoring")
 
     def test_quality_diagnostics_flag_fallback_and_vague_success(self):

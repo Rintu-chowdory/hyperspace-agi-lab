@@ -16,9 +16,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--goal", required=True, help="Goal to plan (maximum 4,000 characters).")
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Local model name (default: {DEFAULT_MODEL}).")
-    parser.add_argument("--max-tokens", type=int, default=96, help="Maximum generated tokens (1-512); keep small for CPU-only systems.")
+    parser.add_argument("--max-tokens", type=int, default=192, help="Maximum generated tokens (1-512); keep small for CPU-only systems.")
     parser.add_argument("--temperature", type=float, default=0.0, help="Sampling temperature (0-2).")
-    parser.add_argument("--timeout", type=float, default=90, help="Request timeout in seconds (1-120).")
+    parser.add_argument("--timeout", type=float, default=120, help="Request timeout in seconds (1-120).")
     parser.add_argument("--memory-id", type=int, action="append", default=[], metavar="ID", help="Explicitly include a saved memory; may be repeated.")
     parser.add_argument("--json", action="store_true", help="Print the validated plan as JSON.")
     return parser
@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"SUMMARY: {plan.summary}\n")
     print("PROPOSED TASKS:")
     for index, task in enumerate(plan.tasks, 1):
-        print(f"\n{index}. {task.title}\n   {task.description}\n   Success: {task.success_criteria}")
+        print(f"\n{index}. {task.title}\n   {task.description}\n   Success: {task.success_criteria}\n   Requirement IDs: {", ".join(task.requirement_ids) or "none"}")
     if plan.assumptions:
         print("\nASSUMPTIONS:")
         for item in plan.assumptions:

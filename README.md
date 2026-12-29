@@ -39,9 +39,9 @@ To explicitly add saved memory #1 to a single inference request, append `--memor
 
 ## Create a read-only plan
 
-    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.plan_cli --goal "Build a local research dashboard" --model qwen2.5:0.5b --max-tokens 96
+    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.plan_cli --goal "Build a local research dashboard" --model qwen2.5:0.5b --max-tokens 192
 
-Include selected memory only by repeating `--memory-id`, and add `--json` for machine-readable output. The small-model planner requests a compact labeled response and validates it locally; `--json` controls the final CLI output, not the model response format. CPU-friendly inference settings are applied per request. Plans are proposals only: the planner does not run commands, edit files, or take external actions. Review every plan before acting on it. See [the planner evaluation protocol](docs/PLANNER_EVALUATION.md) for repeatable test cases and a human scoring rubric.
+Include selected memory only by repeating `--memory-id`, and add `--json` for machine-readable output. The planner requires 2–4 numbered task blocks, concrete descriptions, observable success criteria, and requirement-ID mappings; incomplete output is rejected rather than filled with defaults; `--json` controls the final CLI output, not the model response format. CPU-friendly inference settings are applied per request. Plans are proposals only: the planner does not run commands, edit files, or take external actions. Review every plan before acting on it. See [the planner evaluation protocol](docs/PLANNER_EVALUATION.md) for repeatable test cases and a human scoring rubric.
 
 ## Evaluate planner cases (Stage 5)
 
@@ -51,7 +51,7 @@ List the documented cases without running a model:
 
 Run one case at a time; live local inference requires the explicit --run-live flag:
 
-    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.eval_cli --case dashboard-local --model qwen2.5:0.5b --max-tokens 96 --timeout 120 --run-live
+    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.eval_cli --case dashboard-local --model qwen2.5:0.5b --max-tokens 192 --timeout 120 --run-live
 
 Omit --case to run the full set sequentially. Reports are written under experiments/results/, which is Git-ignored because reports contain prompts and model output. Each report records validity, wall/CPU duration, process peak-RSS metadata, model settings, and expected properties for human review. No automatic semantic score is claimed. See docs/PLANNER_EVALUATION.md.
 
@@ -74,4 +74,4 @@ This project is an educational experiment. Passing a benchmark or combining agen
 
 ### Stage 7 status
 
-Stage 7 adds deterministic planner-quality diagnostics and a more actionable compact prompt. The offline suite passes (39 tests). The first live smoke test could not reach the local Ollama endpoint within 120 seconds, so no quality improvement is claimed yet. See [`docs/STAGE7_RESULTS.md`](docs/STAGE7_RESULTS.md).
+Stage 7A/7B adds a strict 2–4 task response protocol, requirement-ID mapping, and fail-closed validation for incomplete tasks, unknown/missing/duplicate mappings, and duplicate task titles. The offline suite passes (45 tests). A live test using the stricter protocol timed out after 120 seconds on qwen2.5:0.5b; no live quality improvement is claimed. See docs/STAGE7_RESULTS.md. See [`docs/STAGE7_RESULTS.md`](docs/STAGE7_RESULTS.md).

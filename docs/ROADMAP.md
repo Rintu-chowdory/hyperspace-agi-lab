@@ -68,7 +68,11 @@
 - [x] Make the compact planner prompt request actionable descriptions and checkable success criteria.
 - [x] Add deterministic diagnostics for fallback/truncated output, possibly vague success criteria, and missing requirement phrases.
 - [x] Keep heuristic diagnostics separate from semantic quality scoring and human review.
-- [x] Add regression tests for the new diagnostics.
-- [x] Record one live smoke test using the revised prompt (`docs/STAGE7_RESULTS.md`).
+- [x] Record the initial Stage 7 live smoke test and its limitations (docs/STAGE7_RESULTS.md).
+- [x] Require 2–4 distinct, consecutively numbered task blocks with descriptions and observable success criteria.
+- [x] Add requirement IDs and validate unknown, missing, duplicate, and repeated mappings.
+- [x] Reject incomplete task blocks and duplicate task titles rather than silently supplying defaults.
+- [x] Add regression tests for strict parsing and evaluation diagnostics.
+- [x] Attempt a live smoke test using the Stage 7A/7B protocol and record the 120-second timeout (docs/STAGE7_RESULTS.md).
 - [ ] Review the generated plan manually and compare it with the Stage 6 baseline.
 - [ ] Decide whether a larger local model or a multi-pass approach is justified by measured results.
