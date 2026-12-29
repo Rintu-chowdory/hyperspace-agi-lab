@@ -51,3 +51,38 @@ The current dashboard still displays memories read-only; edit/history controls a
 - Memory records and revisions remain in the private SQLite database. Review annotations remain in the current browser profile unless the user explicitly exports them.
 - The dashboard/API remain loopback-only. No public deployment of the private dashboard, memory content, reviews, or API was made.
 - No Ollama service/configuration, n8n workflow, or KI telephone assistant process was changed.
+
+# Stage 11C — Review history and cross-run analytics
+
+**Status:** Implemented; automated regression and live dashboard-load checks passed.
+
+## Delivered
+
+- Human review saves now append a timestamped score-and-notes snapshot to browser-local history, retaining the latest 100 revisions per report/case while preserving the existing latest-review key for compatibility.
+- Review export format is now version 2 and includes available per-case review history. Import accepts both version 1 and version 2; validates the full file before writing; imports history only when the corresponding local history key does not already exist; and never overwrites an existing current-review key.
+- Added local dashboard analytics grouped by evaluation run and model, showing unweighted mean human score and the number of scored cases.
+- Analytics explicitly label scores as subjective browser-local annotations and warn that differing cases or review coverage may not be directly comparable. Existing structural/runtime comparison remains separate.
+- The analytics refresh after loading evaluation reports, saving a review, and importing reviews.
+
+## Validation
+
+- Full regression suite: 77/77 tests passed.
+- `node --check web/assets/app.js`: passed.
+- `python3 -m compileall -q src tests`: passed.
+- `git diff --check`: passed.
+- Live local API `/health`: HTTP 200; evaluation endpoint reports 13 local reports.
+- Headless Chrome loaded the dashboard and rendered the new “Cross-run score comparison” section.
+- No model inference was run.
+
+## Privacy and interpretation
+
+- Review scores and history remain in the browser's localStorage; they are not sent to the API or Vercel.
+- Export files are user-controlled JSON files. Imports are validated and do not overwrite existing current review entries.
+- Means are descriptive summaries of the available human scores, not calibrated metrics, semantic validation, or objective model rankings.
+- The public Vercel site remains the isolated static `site/` landing page. No private dashboard/API, local memories, review data, or model endpoint was published.
+- No Ollama service/configuration, n8n workflow, KI telephone assistant, or Kali Monitor Agent was changed.
+
+## Remaining work
+
+- Interactive browser acceptance of save/import/export flows across separate browser profiles remains a manual follow-up.
+- More rigorous cross-run comparisons require consistent case sets and review coverage; the current UI surfaces sample counts and avoids claims of statistical significance.

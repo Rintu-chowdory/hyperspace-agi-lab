@@ -135,8 +135,8 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 
 ### Remaining Stage 11 work
 - [x] Add a portable, validated export/import format for browser-local human review annotations; preserve original evaluation reports.
-- [ ] Add review score history and per-case summaries without presenting subjective scores as objective model quality.
-- [ ] Add cross-run/model comparisons with explicit sample counts and clear structural-vs-human-review distinctions.
+- [x] Add bounded browser-local review score history and include it in portable review exports.
+- [x] Add cross-run/model human-review comparisons with explicit sample counts and clear structural-vs-human-review distinctions.
 - [ ] Improve memory retrieval diagnostics while keeping memory injection explicit and user-selected.
 
 
@@ -146,4 +146,12 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Preserve the current memory version during restore and reject stale edits/restores.
 - [x] Export/import browser-local review annotations using a versioned JSON format with strict validation and no overwrite of existing local reviews.
 - [x] Keep evaluation reports immutable and review annotations in browser storage only.
-- [ ] Complete interactive browser acceptance testing and continue with review analytics in Stage 11C.
+- [ ] Complete interactive browser acceptance testing of memory restore and review import/export flows across separate browser profiles.
+
+
+### Stage 11C — Review history and cross-run analytics (implemented)
+- [x] Preserve a bounded timestamped review score history per report/case in browser-local storage.
+- [x] Extend portable review export to version 2 while retaining version 1 import compatibility and no-overwrite safeguards.
+- [x] Compare human scores per run and grouped by model with visible sample counts and interpretation caveats.
+- [x] Keep subjective review annotations separate from structural/runtime evaluation metrics and private from the public site.
+- [x] Run full tests, static checks, live API health check, and headless browser dashboard-load check; record limitations in `docs/STAGE11_RESULTS.md`.
