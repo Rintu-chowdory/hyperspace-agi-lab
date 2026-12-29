@@ -105,6 +105,20 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 404)
         self.assertEqual(body["error"]["code"], "not_found")
 
+    def test_research_priorities_endpoint_returns_explainable_advisory_items(self):
+        status, _, goal = self.request("POST", "/api/research/goals",
+            json.dumps({"title": "Priority goal"}).encode(), {"Content-Type": "application/json"})
+        self.assertEqual(status, 201)
+        status, result = self.get_json("/api/research/priorities")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["method"], "explainable_rule_priority_v1")
+        self.assertEqual(result["recommendations"][0]["kind"], "baseline_experiment_gap")
+        self.assertTrue(result["recommendations"][0]["approval_required"])
+        self.assertFalse(result["recommendations"][0]["automatic_action"])
+        status, _, body = self.request("GET", "/api/research/priorities?limit=1")
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "invalid_query")
+
     def test_research_insights_endpoint_is_read_only_and_validates_query(self):
         status, _, goal = self.request("POST", "/api/research/goals",
             json.dumps({"title": "Insight API goal"}).encode(), {"Content-Type": "application/json"})

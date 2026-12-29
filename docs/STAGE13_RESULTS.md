@@ -30,3 +30,38 @@
 - Full Python regression suite: **101/101 tests passed**.
 - New tests cover aggregation, empty history, repeated diagnostic flags, repeated outcome terms, coverage gaps, read-only API behavior, and query validation.
 - No live model inference or experiment execution was performed.
+
+## Stage 13B — Explainable research decision engine
+
+**Status:** Implemented; automated regression suite and local API smoke checks passed.
+
+### Delivered
+
+- Added `recommend_research_priorities(...)` to `research_intelligence.py`.
+- Added `GET /api/research/priorities`, a read-only endpoint that returns up to 30 recommendations from the latest 100 goals and experiments plus linked evidence summaries.
+- Rules surface active goals without experiments, completed experiments without linked evidence, completed experiments without recorded outcomes, unavailable evidence links, and diagnostic flags repeated across at least two available evidence links.
+- Every recommendation includes a stable identifier, goal and experiment references, evidence references where applicable, a suggested next step, explicit reasons, score components, a 0–100 heuristic priority score, and approval/no-automatic-action markers.
+- The response includes the exact rule weights and interpretation limitations.
+- Added a dashboard panel that renders recommendation scores, reasons, component weights, and evidence references. A refresh button reruns the read-only analysis.
+
+### Scoring rules
+
+| Recommendation | Rule components | Points |
+| --- | --- | ---: |
+| Active goal without experiments | Active goal 25 + no experiments 50 | 75 |
+| Completed experiment(s) without evidence | Missing evidence 45 + traceability gap 23 | 68 |
+| Completed experiment(s) without outcome | Missing outcome 42 + completeness gap 20 | 62 |
+| Unavailable linked report(s) | Unavailable link 38 + verification needed 20 | 58 |
+| Recurring diagnostic flag | Recurrence signal 35 + multiple evidence links 20 | 55 |
+
+Scores are transparent rule weights, not probabilities, confidence, utility, or expected success. Ties use stable deterministic ordering.
+
+### Safety and interpretation
+
+- Recommendations are advisory only. `approval_required` is true and `automatic_action` is false for every item.
+- No experiment is registered, updated, or executed by this endpoint or dashboard panel.
+- No model inference, memory selection/injection, external service, or browser-local human review data is used.
+- Missing evidence is a traceability gap, not a negative result.
+- Repeated diagnostic flags are structural/runtime observations, not proof of a shared cause or reasoning weakness.
+- User-entered status and outcome fields are not independently verified.
+- Analysis remains behind the existing loopback-only API; no public dashboard or external endpoint was added.

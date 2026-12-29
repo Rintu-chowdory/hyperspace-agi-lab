@@ -199,3 +199,12 @@ Stage 12D adds no API endpoint and no server-side storage. The dashboard builds 
 ### Research history insights (Stage 13A)
 
 `GET /api/research/insights` accepts no query parameters. It aggregates up to the latest 100 goals and 100 experiments, reports status and coverage counts, and summarizes repeated diagnostic flags across available linked evaluation reports. It also lists repeated lexical terms in manually entered outcomes. The response includes sample sizes and explicit interpretation limits. Missing report files are counted as unavailable evidence links. This endpoint is deterministic and read-only: it does not call a model, create recommendations, change research records, or execute experiments. Repeated terms are not sentiment or semantic analysis; flags are not reasoning-quality measures.
+
+
+### Explainable research priorities (Stage 13B)
+
+`GET /api/research/priorities` accepts no query parameters. It returns up to 30 deterministic advisory items derived from the latest 100 goals and experiments and their linked local evaluation evidence. Rules currently surface active goals without experiments, completed experiments without evidence, completed experiments without recorded outcomes, unavailable evidence links, and diagnostic flags repeated across at least two available evidence links.
+
+Each recommendation includes a stable ID, kind, bounded 0–100 priority points, priority label, suggested next step, goal and experiment references, evidence references, score components, reasons, and explicit `approval_required=true` / `automatic_action=false` fields. The response includes the scoring rule weights and interpretation limits. Priority points are heuristic rule weights, not probability, confidence, utility, or expected success. Missing evidence is a traceability gap, not a negative result. Repeated diagnostic flags are not semantic reasoning assessments or causal explanations. Browser-local human reviews are not included because they are not transmitted to the API.
+
+The endpoint is read-only. It does not create experiments, update statuses, select memories, call a model, or execute any action. Users must review recommendations and separately use the existing dashboard controls to make changes. The API remains loopback-only.

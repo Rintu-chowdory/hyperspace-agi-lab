@@ -200,5 +200,5 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Document interpretation limits: user-entered metadata is unverified; runtime flags are not reasoning quality; no causal conclusions.
 
 ### Planned Stage 13 follow-up
-- [ ] Stage 13B — Explainable, advisory research-priority recommendations with evidence traceability and explicit human approval.
+- [x] Stage 13B — Explainable, advisory research-priority recommendations with evidence traceability and explicit human approval.
 - [ ] Stage 13C — Historical comparison of repeated weaknesses across comparable cases/runs, with sample-size and comparability warnings.

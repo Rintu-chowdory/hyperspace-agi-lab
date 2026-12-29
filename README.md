@@ -124,6 +124,10 @@ The dashboard feature set is being developed in stages. The current local releas
 The `site/` directory is a separate, static public landing page deployed at https://hyperspace-agi-lab.vercel.app/. It contains project information and links to public documentation only. It does **not** host or proxy the interactive local dashboard, private API, Ollama inference, SQLite memory, or evaluation report contents. The interactive dashboard remains available only on the local Kali machine at `http://127.0.0.1:8766/`.
 
 
+### Stage 13B — Explainable research priorities
+
+The local dashboard now presents deterministic advisory priorities through `GET /api/research/priorities`. Each recommendation shows its goal/experiment/evidence references, reasons, score components, and a 0–100 heuristic priority score. The engine can surface baseline gaps, missing evidence/outcomes, unavailable reports, and recurring diagnostic flags. Scores are rule weights, not probabilities or expected success. Recommendations are read-only and require human review; no experiment is registered or executed automatically. See [`docs/STAGE13_RESULTS.md`](docs/STAGE13_RESULTS.md).
+
 ### Stage 13A — Research history insights
 
 The local dashboard API now exposes a read-only descriptive history endpoint at `GET /api/research/insights`. It aggregates goal/experiment coverage, status counts, recurring diagnostic flags, and repeated lexical terms in manually entered outcomes. These are descriptive signals only, not semantic judgments, causal findings, or measures of model intelligence. See [`docs/STAGE13_RESULTS.md`](docs/STAGE13_RESULTS.md).
