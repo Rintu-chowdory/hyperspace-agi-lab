@@ -1,0 +1,80 @@
+"""Sequential, human-reviewed evaluation of local planning cases."""
+from __future__ import annotations
+import json
+import resource
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from .planner import Planner
+
+CASE_FILE = Path(__file__).resolve().parents[2] / "experiments" / "planner_cases.json"
+
+def load_cases(path: str | Path = CASE_FILE) -> list[dict[str, Any]]:
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or not isinstance(payload.get("cases"), list):
+        raise ValueError("Evaluation case file must contain a cases array.")
+    seen: set[str] = set()
+    for item in payload["cases"]:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"].strip():
+            raise ValueError("Every evaluation case needs a non-empty id.")
+        if item["id"] in seen:
+            raise ValueError(f"Duplicate evaluation case id: {item['id']}")
+        seen.add(item["id"])
+        if not isinstance(item.get("goal"), str) or not item["goal"].strip():
+            raise ValueError(f"Case {item['id']} needs a non-empty goal.")
+        if not isinstance(item.get("expected_properties", []), list):
+            raise ValueError(f"Case {item['id']} expected_properties must be a list.")
+    return payload["cases"]
+
+def evaluate_case(case: dict[str, Any], planner: Planner, *, model: str,
+                  max_tokens: int, timeout: float, memory_ids: list[int] | None = None) -> dict[str, Any]:
+    started_wall = time.perf_counter_ns()
+    started_cpu = time.process_time_ns()
+    before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    result: dict[str, Any] = {
+        "case_id": case["id"], "goal": case["goal"], "status": "failed",
+        "expected_properties": case.get("expected_properties", []),
+        "human_review": {"required": True, "scored": False, "score_0_to_10": None, "notes": ""},
+    }
+    try:
+        plan = planner.create_plan(case["goal"], model=model, max_tokens=max_tokens,
+                                   memory_ids=memory_ids or [])
+        result.update(status="valid_plan", plan=plan.to_dict())
+    except Exception as exc:
+        result["error"] = f"{type(exc).__name__}: {exc}"
+    after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    result["metrics"] = {
+        "wall_duration_ns": time.perf_counter_ns() - started_wall,
+        "process_cpu_duration_ns": time.process_time_ns() - started_cpu,
+        "peak_rss_platform_units": after,
+        "peak_rss_delta_platform_units": max(0, after - before),
+        "model": model, "max_tokens": max_tokens, "timeout_seconds": timeout,
+        "memory_ids": memory_ids or [],
+    }
+    return result
+
+def run_evaluation(cases: list[dict[str, Any]], planner: Planner, *, model: str,
+                   max_tokens: int, timeout: float, memory_ids: list[int] | None = None) -> dict[str, Any]:
+    """Run cases in order, never concurrently; human scoring remains separate."""
+    results = [evaluate_case(case, planner, model=model, max_tokens=max_tokens,
+                             timeout=timeout, memory_ids=memory_ids) for case in cases]
+    return {
+        "schema_version": 1,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "evaluation_type": "local_planner_sequential",
+        "model": model, "max_tokens": max_tokens, "timeout_seconds": timeout,
+        "execution_performed": False,
+        "summary": {
+            "total_cases": len(results),
+            "valid_plans": sum(item["status"] == "valid_plan" for item in results),
+            "failed_cases": sum(item["status"] == "failed" for item in results),
+            "human_scored_cases": 0,
+        },
+        "results": results,
+        "limitations": [
+            "Expected properties require human review; no automatic semantic score is claimed.",
+            "Peak RSS is process high-water mark in platform-specific units, not model-only memory.",
+            "Results measure this configuration and machine, not general intelligence.",
+        ],
+    }

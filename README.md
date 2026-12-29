@@ -19,12 +19,12 @@ A local-first research project exploring practical building blocks of general-pu
 2. **Persistent memory** — SQLite storage with explicit save, search, list, inspect, export, and delete commands.
 3. **Explicit memory context** — selected memory IDs can be included in one inference request; nothing is loaded automatically.
 4. **Read-only planner** — asks the local model for a bounded, validated JSON plan; proposals are never executed.
-5. **Research runner** — planned component; not yet implemented.
+5. **Research evaluation runner** — sequential, opt-in local runs with latency/resource metadata and human-review scoring fields.
 6. **Safety layer** — refuses public model endpoints and keeps model-generated content out of command execution.
 
 ## Current status
 
-**Stages 1–4 (read-only planning) are implemented and tested.** The Ollama adapter has passed offline and live smoke tests. The SQLite memory store has automated tests for persistence, isolation, export, deletion, and database permissions. Inference includes saved memories only when their IDs are explicitly supplied. The experiment runner has not yet been implemented.
+**Stages 1–5 (read-only planning and evaluation infrastructure) are implemented and tested.** The Ollama adapter has passed offline and live smoke tests. The SQLite memory store has automated tests for persistence, isolation, export, deletion, and database permissions. Inference includes saved memories only when their IDs are explicitly supplied. Stage 5 includes three documented planning cases and a sequential evaluation CLI; semantic quality scoring remains a human task.
 
 ## Run the offline tests
 
@@ -42,6 +42,18 @@ To explicitly add saved memory #1 to a single inference request, append `--memor
     OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.plan_cli --goal "Build a local research dashboard" --model qwen2.5:0.5b --max-tokens 96
 
 Include selected memory only by repeating `--memory-id`, and add `--json` for machine-readable output. The small-model planner requests a compact labeled response and validates it locally; `--json` controls the final CLI output, not the model response format. CPU-friendly inference settings are applied per request. Plans are proposals only: the planner does not run commands, edit files, or take external actions. Review every plan before acting on it. See [the planner evaluation protocol](docs/PLANNER_EVALUATION.md) for repeatable test cases and a human scoring rubric.
+
+## Evaluate planner cases (Stage 5)
+
+List the documented cases without running a model:
+
+    PYTHONPATH=src python3 -m hyperspace_lab.eval_cli --list-cases
+
+Run one case at a time; live local inference requires the explicit --run-live flag:
+
+    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.eval_cli --case dashboard-local --model qwen2.5:0.5b --max-tokens 96 --timeout 120 --run-live
+
+Omit --case to run the full set sequentially. Reports are written under experiments/results/, which is Git-ignored because reports contain prompts and model output. Each report records validity, wall/CPU duration, process peak-RSS metadata, model settings, and expected properties for human review. No automatic semantic score is claimed. See docs/PLANNER_EVALUATION.md.
 
 ## Manage local memory
 

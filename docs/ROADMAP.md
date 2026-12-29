@@ -22,18 +22,18 @@
 - [x] Add save, search, inspect, list, export, and delete operations.
 - [x] Add tests for persistence, isolation, validation, and deletion.
 - [x] Keep the database outside the Git repository by default.
-- [ ] Integrate explicit, user-approved memory retrieval into a future prompt workflow.
+- [x] Integrate explicit, user-approved memory retrieval into inference prompts.
 
 ## Stage 4 — Reviewable planning
-- [ ] Define a typed plan format.
-- [ ] Validate plans before presenting them.
-- [ ] Require human approval before side effects.
-- [ ] Do not implement arbitrary shell or code execution.
+- [x] Define a typed plan format.
+- [x] Validate plans before presenting them.
+- [x] Keep plans proposal-only; no side effects are implemented.
+- [x] Do not implement arbitrary shell or code execution.
 
 ## Stage 5 — Research and evaluation
 - [x] Add small, repeatable planning cases and a human scoring rubric.
-- [ ] Track accuracy, latency, resource use, and failure cases.
-- [ ] Compare model configurations without claiming AGI.
+- [x] Track plan validity, latency, process resource metadata, and failure cases with a sequential local evaluation runner.
+- [x] Record model/configuration metadata; human-reviewed comparisons remain pending and make no AGI claims.
 
 ## Out of scope for initial versions
 - Distributed/P2P agent participation.
@@ -49,4 +49,5 @@
 - [x] Allow only explicitly selected memory IDs.
 - [x] Keep planning proposal-only: no command execution, file writes, or external actions.
 - [x] Define a small documented evaluation set and human scoring protocol (`experiments/planner_cases.json`, `docs/PLANNER_EVALUATION.md`).
-- [ ] Run and review the evaluation cases on the local model.
+- [x] Implement opt-in sequential evaluation CLI, local report output, and offline tests.
+- [ ] Run and human-review all evaluation cases on the local model.

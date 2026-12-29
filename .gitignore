@@ -36,3 +36,6 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local evaluation reports may contain prompts and model outputs
+experiments/results/
