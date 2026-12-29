@@ -121,6 +121,33 @@ class APITests(unittest.TestCase):
         self.assertEqual(entry["content"], "Explicit test memory")
         self.assertEqual(len(self.store.list_entries()), 1)
 
+    def test_memory_update_and_revision_history(self):
+        status, _, updated = self.request("PUT", f"/api/memories/{self.memory.id}",
+            json.dumps({"content": "Updated through API", "tags": ["api"], "expected_updated_at": self.memory.updated_at}).encode(),
+            {"Content-Type": "application/json"})
+        self.assertEqual(status, 200)
+        self.assertEqual(updated["content"], "Updated through API")
+        _, history = self.get_json(f"/api/memories/{self.memory.id}/history")
+        self.assertEqual(history["count"], 1)
+        self.assertEqual(history["items"][0]["content"], "Explicit test memory")
+
+    def test_memory_update_requires_concurrency_token(self):
+        status, _, body = self.request("PUT", f"/api/memories/{self.memory.id}",
+            json.dumps({"content": "no token"}).encode(), {"Content-Type": "application/json"})
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "invalid_request")
+
+    def test_memory_update_rejects_invalid_fields_and_stale_snapshot(self):
+        status, _, _ = self.request("PUT", f"/api/memories/{self.memory.id}",
+            json.dumps({"content": "first edit", "expected_updated_at": self.memory.updated_at}).encode(),
+            {"Content-Type": "application/json"})
+        self.assertEqual(status, 200)
+        status, _, body = self.request("PUT", f"/api/memories/{self.memory.id}",
+            json.dumps({"content": "stale edit", "expected_updated_at": self.memory.updated_at}).encode(),
+            {"Content-Type": "application/json"})
+        self.assertEqual(status, 409)
+        self.assertEqual(body["error"]["code"], "memory_conflict")
+
     def test_memory_search_and_pagination_validation(self):
         _, result = self.get_json("/api/memories?q=Explicit")
         self.assertEqual(result["count"], 1)
@@ -244,9 +271,10 @@ class APITests(unittest.TestCase):
     def test_unsupported_methods_return_405_and_allow_header(self):
         for method in ("PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"):
             with self.subTest(method=method):
-                status, headers, body = self.request(method, "/api/memories")
+                path = "/api/plans" if method == "PUT" else "/api/memories"
+                status, headers, body = self.request(method, path)
                 self.assertEqual(status, 405)
-                self.assertEqual(headers.get("Allow"), "GET, POST")
+                self.assertEqual(headers.get("Allow"), "GET, POST, PUT")
                 if method != "HEAD":
                     self.assertEqual(body["error"]["code"], "method_not_allowed")
 

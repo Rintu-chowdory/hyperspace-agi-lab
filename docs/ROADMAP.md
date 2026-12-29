@@ -121,3 +121,20 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 **Security boundary:** the public Vercel site is a static project landing page from `site/`. It does not connect to the private dashboard API, local Ollama, SQLite memory, or evaluation reports. The full interactive dashboard remains local on Kali at `127.0.0.1:8766`.
 
 **Initial deployment:** public static site deployed at https://hyperspace-agi-lab.vercel.app/ from the GitHub `main` branch with `site/` as its root directory. Live checks confirm the site and stylesheet return HTTP 200 while public API paths return 404. No tunnel, reverse proxy, public API, or LAN binding is introduced. Follow-up: add automated static-site security checks and monitor Git-triggered deployments. Deployment status and URLs are recorded only after the platform confirms them.
+
+
+## Stage 11 — Advanced memory and evaluation intelligence (in progress)
+
+### Stage 11A — Memory version history (implemented)
+- [x] Add an append-only prior-state table to the existing SQLite database with safe automatic schema creation.
+- [x] Preserve content, tags, and timestamps before each actual edit; avoid creating revisions for no-op updates.
+- [x] Add optimistic concurrency checks so stale editors cannot silently overwrite a newer memory.
+- [x] Add bounded API history reads and validated local memory updates.
+- [x] Add CLI edit/history commands and regression tests.
+- [ ] Add dashboard editing/history controls and an explicit restore workflow.
+
+### Remaining Stage 11 work
+- [ ] Add a portable, validated export/import format for browser-local human review annotations; preserve original evaluation reports.
+- [ ] Add review score history and per-case summaries without presenting subjective scores as objective model quality.
+- [ ] Add cross-run/model comparisons with explicit sample counts and clear structural-vs-human-review distinctions.
+- [ ] Improve memory retrieval diagnostics while keeping memory injection explicit and user-selected.

@@ -37,6 +37,15 @@ def build_parser() -> argparse.ArgumentParser:
     show = commands.add_parser("show", help="Inspect one memory by ID.")
     show.add_argument("memory_id", type=int)
 
+    edit = commands.add_parser("edit", help="Edit one memory and preserve its previous version.")
+    edit.add_argument("memory_id", type=int)
+    edit.add_argument("content", help="Replacement memory text.")
+    edit.add_argument("--tags", default="", help="Replacement comma-separated tags.")
+
+    history = commands.add_parser("history", help="Show saved revisions for one memory.")
+    history.add_argument("memory_id", type=int)
+    history.add_argument("--limit", type=int, default=20)
+
     delete = commands.add_parser("delete", help="Delete one memory by ID.")
     delete.add_argument("memory_id", type=int)
     delete.add_argument("--yes", action="store_true", help="Skip interactive confirmation.")
@@ -80,6 +89,23 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Memory #{args.memory_id} not found.", file=sys.stderr)
                 return 1
             print(json.dumps(entry.to_dict(), ensure_ascii=False, indent=2))
+        elif args.command == "edit":
+            current = store.get(args.memory_id)
+            if current is None:
+                print(f"Memory #{args.memory_id} not found.", file=sys.stderr)
+                return 1
+            tags = [tag.strip() for tag in args.tags.split(",") if tag.strip()]
+            updated = store.update(args.memory_id, args.content, tags, expected_updated_at=current.updated_at)
+            print(f"Updated memory #{updated.id}; previous version preserved.")
+        elif args.command == "history":
+            revisions = store.history(args.memory_id, args.limit)
+            for revision in revisions:
+                print(f"Revision #{revision['revision_id']} · {revision['updated_at']}")
+                print("Tags: " + ", ".join(revision["tags"]))
+                print(revision["content"])
+                print("-" * 60)
+            if not revisions:
+                print("No previous revisions found.")
         elif args.command == "delete":
             entry = store.get(args.memory_id)
             if entry is None:

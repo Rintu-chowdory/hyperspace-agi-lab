@@ -19,6 +19,8 @@ Stop with Ctrl+C. The server is foreground-only and does not install or enable a
 | GET | /api/memories?limit=50&offset=0 | Read a bounded page of saved memories |
 | GET | /api/memories?q=term&limit=50 | Search saved memory content and tags |
 | GET | /api/memories/{id} | Read one saved memory |
+| GET | /api/memories/{id}/history?limit=50 | Read prior versions of one memory |
+| PUT | /api/memories/{id} | Update one memory and preserve its previous version |
 | GET | /api/evaluations?limit=20&offset=0 | List sanitised evaluation summaries |
 | GET | /api/evaluations/{report_id} | Read one sanitised evaluation summary |
 | POST | /api/plans | Generate one validated, proposal-only plan |
@@ -46,12 +48,12 @@ Optional plan fields are memory_ids and requirements. Memory is included only wh
 - Request bodies are limited to 16 KiB and must be JSON objects with Content-Type: application/json.
 - Unknown request fields are rejected.
 - Planner goal, model name, token count, timeout, memory IDs, and requirement count/length are bounded.
-- Memory endpoints are read-only. This API does not create, update, export, or delete memories.
+- Memory listing and history endpoints are read-only. PUT updates only the selected memory; every changed prior state is preserved in the local SQLite revision table. There is no HTTP create, export, restore, or delete endpoint.
 - Plan generation calls the existing local Ollama adapter; there is no cloud fallback.
 - Plans are validated proposals only. No shell, Python, SQL, file, browser, or external action execution is available.
 - Responses use Cache-Control: no-store and X-Content-Type-Options: nosniff; request bodies and memory contents are not written to server logs.
 - Error responses use a stable JSON envelope with error.code and error.message; planner errors also include execution_performed: false.
-- Only GET and POST are supported. Other methods return HTTP 405 with an Allow header.
+- GET, POST, and PUT are supported on their documented routes. Other methods return HTTP 405 with an Allow header.
 - Query parameters are allow-listed, duplicate parameters are rejected, and pagination is bounded.
 - JSON request objects reject duplicate keys and non-finite numeric values. Planner timeouts must be finite and within the documented range.
 - No CORS allow-origin headers are emitted. Browser access is same-origin only; cross-origin requests are intentionally not enabled.
@@ -90,3 +92,20 @@ On 2026-12-29, the API was started locally on port 18765 and the following reque
 ## Local dashboard (Stage 9)
 
 Open `http://127.0.0.1:8766/` after starting the API. The static dashboard is served by this same Python process; no separate frontend server, CORS exception, remote CDN, analytics, or cloud dependency is used. It consumes the existing health, status, memory, evaluation, and planner endpoints. Static files are limited to the project `web/` directory, regular files only, and a 1 MiB per-file limit.
+
+
+## Memory versioning (Stage 11A)
+
+- Every successful content/tag change snapshots the previous content, tags, and timestamp in `memory_revisions` in the same SQLite transaction.
+- No-op updates do not create revisions. Deleting a memory through the local CLI removes its revisions through the SQLite foreign-key cascade.
+- `expected_updated_at` is an optimistic concurrency token. If the memory changed since it was read, the update returns HTTP 409 instead of overwriting newer content.
+- Timestamps now include microseconds so rapid successive edits have distinct concurrency tokens.
+- `GET /api/memories/{id}/history` returns previous snapshots only, newest first; the current version remains available from `GET /api/memories/{id}`.
+- CLI commands: `python3 -m hyperspace_lab.memory_cli edit ID "new text" --tags tag1,tag2` and `python3 -m hyperspace_lab.memory_cli history ID`.
+- This is still a loopback-only local API. Do not expose it through Vercel, a tunnel, reverse proxy, port forwarding, or LAN binding.
+
+Example update (use the current `updated_at` value from the memory GET response):
+
+    curl -X PUT http://127.0.0.1:8766/api/memories/1 \
+      -H 'Content-Type: application/json' \
+      -d '{"content":"Revised local research note","tags":["research"],"expected_updated_at":"TIMESTAMP_FROM_GET"}'

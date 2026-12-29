@@ -11,7 +11,7 @@ from typing import Any, Callable
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from .client import DEFAULT_MODEL, OllamaClient, OllamaError
-from .memory import MemoryStore
+from .memory import MemoryErrorBase, MemoryStore
 from .planner import Planner, PlanningError
 
 MAX_REQUEST_BYTES = 16 * 1024
@@ -284,6 +284,25 @@ def make_handler(
                 else:
                     self._send(200, item)
                 return
+            history_match = re.fullmatch(r"/api/memories/([0-9]+)/history", parsed.path)
+            if history_match:
+                memory_id = int(history_match.group(1))
+                params = parse_qs(parsed.query, keep_blank_values=True)
+                try:
+                    if set(params) - {"limit"} or any(len(values) != 1 for values in params.values()):
+                        raise ValueError("Only one limit query parameter is supported.")
+                    limit = int(params.get("limit", ["50"])[0])
+                    if not 1 <= limit <= 100:
+                        raise ValueError("limit must be between 1 and 100.")
+                    if store.get(memory_id) is None:
+                        self._error(404, "memory_not_found", "Memory not found.")
+                        return
+                    revisions = store.history(memory_id, limit)
+                except ValueError as exc:
+                    self._error(400, "invalid_query", str(exc))
+                    return
+                self._send(200, {"memory_id": memory_id, "items": revisions, "count": len(revisions)})
+                return
             match = re.fullmatch(r"/api/memories/([0-9]+)", parsed.path)
             if match:
                 memory_id = int(match.group(1))
@@ -356,19 +375,50 @@ def make_handler(
                 return
             self._send(200, plan.to_dict())
 
+        def do_PUT(self) -> None:  # noqa: N802 - stdlib handler contract
+            match = re.fullmatch(r"/api/memories/([0-9]+)", urlsplit(self.path).path)
+            if not match:
+                self._method_not_allowed()
+                return
+            try:
+                payload = self._read_body()
+                if set(payload) - {"content", "tags", "expected_updated_at"}:
+                    raise APIRequestError("Only content, tags, and expected_updated_at fields are supported.")
+                content = payload.get("content")
+                if not isinstance(content, str) or not content.strip() or len(content) > 12000:
+                    raise APIRequestError("content must be a non-empty string of at most 12000 characters.")
+                current = store.get(int(match.group(1)))
+                if current is None:
+                    self._error(404, "memory_not_found", "Memory not found.")
+                    return
+                tags = payload.get("tags", list(current.tags))
+                if not isinstance(tags, list) or len(tags) > 20 or any(not isinstance(tag, str) for tag in tags):
+                    raise APIRequestError("tags must be a list of at most 20 strings.")
+                expected = payload.get("expected_updated_at")
+                if not isinstance(expected, str) or not expected or len(expected) > 64:
+                    raise APIRequestError("expected_updated_at is required and must be a timestamp string.")
+                entry = store.update(int(match.group(1)), content, tags, expected_updated_at=expected)
+            except APIRequestError as exc:
+                self._error(400, "invalid_request", str(exc))
+                return
+            except ValueError as exc:
+                self._error(400, "invalid_request", str(exc))
+                return
+            except MemoryErrorBase as exc:
+                self._error(409, "memory_conflict", str(exc))
+                return
+            self._send(200, entry.to_dict())
+
         def _method_not_allowed(self) -> None:
             body = json.dumps({"error": {"code": "method_not_allowed", "message": "This HTTP method is not supported."}}).encode("utf-8")
             self.send_response(405)
-            self.send_header("Allow", "GET, POST")
+            self.send_header("Allow", "GET, POST, PUT")
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
-
-        def do_PUT(self) -> None:  # noqa: N802
-            self._method_not_allowed()
 
         def do_PATCH(self) -> None:  # noqa: N802
             self._method_not_allowed()

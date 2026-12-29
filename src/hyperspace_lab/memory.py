@@ -97,10 +97,24 @@ class MemoryStore:
                 "CREATE INDEX IF NOT EXISTS idx_memories_created_at "
                 "ON memories(created_at DESC, id DESC)"
             )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS memory_revisions (
+                    revision_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    memory_id INTEGER NOT NULL,
+                    content TEXT NOT NULL,
+                    tags_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY(memory_id) REFERENCES memories(id) ON DELETE CASCADE
+                )"""
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_memory_revisions_memory "
+                "ON memory_revisions(memory_id, revision_id DESC)"
+            )
 
     @staticmethod
     def _now() -> str:
-        return datetime.now(timezone.utc).isoformat(timespec="seconds")
+        return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
     @staticmethod
     def _validate_tags(tags: Sequence[str] | None) -> tuple[str, ...]:
@@ -204,6 +218,72 @@ class MemoryStore:
                 (pattern, pattern, limit),
             ).fetchall()
         return [self._entry(row) for row in rows]
+
+    def update(
+        self, memory_id: int, content: str, tags: Sequence[str] | None = None,
+        *, expected_updated_at: str | None = None,
+    ) -> MemoryEntry:
+        """Update one memory while preserving its previous state as a revision.
+
+        expected_updated_at provides optimistic concurrency protection when an
+        editor submits a snapshot that may have become stale.
+        """
+        self._validate_id(memory_id)
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("Memory content must be a non-empty string.")
+        clean_content = content.strip()
+        if len(clean_content) > MAX_CONTENT_CHARS:
+            raise ValueError(f"Memory content must be at most {MAX_CONTENT_CHARS} characters.")
+        clean_tags = self._validate_tags(tags)
+        now = self._now()
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT * FROM memories WHERE id = ?", (memory_id,)
+            ).fetchone()
+            if row is None:
+                raise ValueError(f"Memory #{memory_id} does not exist.")
+            if expected_updated_at is not None and row["updated_at"] != expected_updated_at:
+                raise MemoryErrorBase("Memory changed since it was opened; reload before saving.")
+            if row["content"] == clean_content and tuple(json.loads(row["tags_json"])) == clean_tags:
+                return self._entry(row)
+            connection.execute(
+                "INSERT INTO memory_revisions(memory_id, content, tags_json, updated_at) VALUES (?, ?, ?, ?)",
+                (memory_id, row["content"], row["tags_json"], row["updated_at"]),
+            )
+            connection.execute(
+                "UPDATE memories SET content = ?, tags_json = ?, updated_at = ? WHERE id = ?",
+                (clean_content, json.dumps(clean_tags, ensure_ascii=False), now, memory_id),
+            )
+            updated = connection.execute(
+                "SELECT * FROM memories WHERE id = ?", (memory_id,)
+            ).fetchone()
+        if updated is None:
+            raise MemoryErrorBase("Updated memory could not be read back.")
+        return self._entry(updated)
+
+    def history(self, memory_id: int, limit: int = 100) -> list[dict[str, object]]:
+        """Return prior snapshots, newest revision first; current state is separate."""
+        self._validate_id(memory_id)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("history limit must be between 1 and 100.")
+        with self._connection() as connection:
+            rows = connection.execute(
+                "SELECT revision_id, content, tags_json, updated_at FROM memory_revisions "
+                "WHERE memory_id = ? ORDER BY revision_id DESC LIMIT ?",
+                (memory_id, limit),
+            ).fetchall()
+        result = []
+        for row in rows:
+            tags = json.loads(row["tags_json"])
+            if not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags):
+                raise MemoryErrorBase("Stored memory revision tags have an invalid format.")
+            result.append({
+                "revision_id": int(row["revision_id"]), "memory_id": memory_id,
+                "content": str(row["content"]), "tags": tags,
+                "updated_at": str(row["updated_at"]),
+            })
+        return result
 
     def delete(self, memory_id: int) -> bool:
         """Delete exactly one memory by ID. Returns False if it was absent."""

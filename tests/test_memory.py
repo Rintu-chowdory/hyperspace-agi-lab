@@ -44,6 +44,29 @@ class MemoryStoreTests(unittest.TestCase):
         next_page = self.store.list_entries(limit=1, offset=1)
         self.assertEqual(next_page[0].id, first.id)
 
+    def test_update_preserves_previous_revision_and_updates_current_entry(self):
+        entry = self.store.save("original content", ["first"])
+        updated = self.store.update(entry.id, "revised content", ["second"], expected_updated_at=entry.updated_at)
+        self.assertEqual(updated.content, "revised content")
+        self.assertEqual(updated.tags, ("second",))
+        history = self.store.history(entry.id)
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["content"], "original content")
+        self.assertEqual(history[0]["tags"], ["first"])
+        self.assertEqual(history[0]["updated_at"], entry.updated_at)
+
+    def test_update_rejects_stale_snapshot_without_overwriting(self):
+        entry = self.store.save("original")
+        self.store.update(entry.id, "first edit", expected_updated_at=entry.updated_at)
+        with self.assertRaisesRegex(Exception, "changed since it was opened"):
+            self.store.update(entry.id, "stale edit", expected_updated_at=entry.updated_at)
+        self.assertEqual(self.store.get(entry.id).content, "first edit")
+
+    def test_update_same_content_does_not_create_revision(self):
+        entry = self.store.save("unchanged", ["tag"])
+        self.store.update(entry.id, "unchanged", ["tag"], expected_updated_at=entry.updated_at)
+        self.assertEqual(self.store.history(entry.id), [])
+
     def test_delete_removes_only_selected_entry(self):
         keep = self.store.save("keep this")
         remove = self.store.save("remove this")

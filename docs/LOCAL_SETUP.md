@@ -80,3 +80,16 @@ Start with qwen2.5:0.5b on low-memory machines. Avoid running multiple generatio
 ## Important
 
 This project does not start, stop, enable, or reconfigure Ollama. It does not install a background service, access the Hyperspace P2P network, or execute model-generated code.
+
+
+### Edit and inspect memory revisions (Stage 11A)
+
+Edit a memory from the CLI; the previous content and tags are automatically retained:
+
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli edit 1 "Updated research note" --tags research,local
+
+Inspect previous versions:
+
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli history 1
+
+The HTTP dashboard API also exposes `GET /api/memories/{id}/history` and `PUT /api/memories/{id}`. Updates use the `updated_at` value as an optimistic concurrency token. All revisions remain in the private SQLite database outside Git.
