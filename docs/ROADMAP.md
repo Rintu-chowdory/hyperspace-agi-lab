@@ -15,12 +15,14 @@
 - [x] Implement a small Ollama client with timeouts and bounded outputs.
 - [x] Add offline unit tests using mocked responses.
 - [x] Refuse non-local endpoints and avoid cloud fallback.
-- [ ] Run a live inference smoke test after reviewing resource impact.
+- [x] Run a live inference smoke test.
 
 ## Stage 3 — Explicit local memory
-- [ ] Implement SQLite schema and migration.
-- [ ] Add create, search, inspect, export, and delete operations.
-- [ ] Add tests for data isolation and deletion.
+- [x] Implement SQLite schema and migration-free initial store.
+- [x] Add save, search, inspect, list, export, and delete operations.
+- [x] Add tests for persistence, isolation, validation, and deletion.
+- [x] Keep the database outside the Git repository by default.
+- [ ] Integrate explicit, user-approved memory retrieval into a future prompt workflow.
 
 ## Stage 4 — Reviewable planning
 - [ ] Define a typed plan format.

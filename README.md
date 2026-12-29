@@ -13,19 +13,17 @@ A local-first research project exploring practical building blocks of general-pu
 - **Reproducibility:** record experiment configuration, model identifier, metrics, and limitations.
 - **No network participation by default:** no P2P agent, proxy, relay, or distributed compute service is enabled by this project.
 
-## Initial architecture
+## Implemented components
 
-1. **Inference adapter** — a narrow interface to a local Ollama endpoint.
-2. **Memory** — local SQLite storage with explicit add, search, inspect, and delete operations.
-3. **Planner** — converts a user goal into a proposed, reviewable sequence of steps.
-4. **Research runner** — runs bounded experiments and records evaluation results.
-5. **Safety layer** — denies privileged or destructive operations and requires user approval before any side effect.
-
-See docs/ARCHITECTURE.md, docs/ROADMAP.md, and docs/LOCAL_SETUP.md.
+1. **Inference adapter** — bounded requests to an explicitly local Ollama endpoint.
+2. **Persistent memory** — SQLite storage with explicit save, search, list, inspect, export, and delete commands.
+3. **Planner** — planned component; not yet implemented.
+4. **Research runner** — planned component; not yet implemented.
+5. **Safety layer** — refuses public model endpoints and keeps model-generated content out of command execution.
 
 ## Current status
 
-**Stage 1 complete; Stage 2 implemented and unit-tested.** The Ollama adapter and minimal CLI are implemented. The live inference smoke test is still pending. The memory system, planner, and experiment runner have not yet been implemented.
+**Stages 1–3 implemented and tested.** The Ollama adapter has passed offline and live smoke tests. The SQLite memory store has automated tests for persistence, isolation, export, deletion, and database permissions. The planner and experiment runner have not yet been implemented.
 
 ## Run the offline tests
 
@@ -35,15 +33,18 @@ See docs/ARCHITECTURE.md, docs/ROADMAP.md, and docs/LOCAL_SETUP.md.
 
     OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab --prompt "Explain what a hypothesis is in machine learning." --model qwen2.5:0.5b --max-tokens 96
 
-See docs/LOCAL_SETUP.md for endpoint restrictions and resource limits.
+## Manage local memory
+
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli save "Research goal: local-first cognitive AI." --tags research,goal
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli list
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli search "local-first"
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli export --output ./memory-export.json
+
+Memory databases and exported files are owner-only where POSIX permissions are supported, but are not encrypted. Do not store credentials or highly sensitive information. See docs/LOCAL_SETUP.md for all memory operations and endpoint restrictions. The default SQLite database is outside this repository under the current user's local application data directory.
 
 ## Upstream research
 
 This project studies ideas and published materials from HyperspaceAI/agi (https://github.com/hyperspaceai/agi). That upstream repository is separate and remains the work of its respective contributors. No upstream source code is copied into this repository.
-
-## Development environment
-
-The initial target is a Linux computer with Python 3 and a locally running Ollama service. The first implementation avoids GPU-only dependencies and cloud API requirements.
 
 ## Responsible research
 

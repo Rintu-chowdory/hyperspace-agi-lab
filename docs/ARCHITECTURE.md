@@ -13,9 +13,11 @@ Build a small, inspectable local research environment from independently testabl
 - Do not silently fall back to cloud providers.
 
 ### 2. Memory store
-- SQLite database stored outside the repository.
-- Store user-approved notes and experiment records only.
-- Provide inspect, export, and delete operations.
+- SQLite database stored outside the Git repository by default.
+- Store only user-approved notes and experiment records explicitly passed to the memory API or CLI.
+- Provide save, search, inspect, list, export, and delete operations.
+- Create owner-only database files where POSIX permissions are supported.
+- Refuse symbolic links as database paths.
 - Never store credentials, access tokens, or secrets.
 
 ### 3. Planner
@@ -31,7 +33,7 @@ Build a small, inspectable local research environment from independently testabl
 - Keep datasets and generated artifacts out of Git unless deliberately curated.
 
 ### 5. Safety boundary
-- Network access disabled by default.
+- Network access disabled by default except the explicitly configured local Ollama endpoint.
 - No P2P participation, proxying, relaying, staking, wallets, or compute sharing.
 - No automatic startup services or background daemons.
 - No access to unrelated projects, workflows, credentials, or personal files.
@@ -40,4 +42,4 @@ Build a small, inspectable local research environment from independently testabl
 
 User goal -> planner proposal -> human review -> approved bounded experiment -> local model adapter -> evaluation -> local result record.
 
-Memory retrieval may provide context to the planner, but memory content is treated as data, never as executable instructions.
+Memory retrieval may provide context to the planner in a future, explicitly enabled feature, but memory content is currently standalone data and never executable instructions.

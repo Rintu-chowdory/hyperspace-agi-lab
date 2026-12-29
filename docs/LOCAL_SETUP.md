@@ -6,11 +6,9 @@
 - A locally running Ollama service
 - A model already downloaded in Ollama
 
-The inference adapter uses only the Python standard library. No pip dependencies are required.
+The inference adapter and memory store use only the Python standard library. No pip dependencies are required.
 
 ## Run tests
-
-From the repository root:
 
     PYTHONPATH=src python3 -m unittest discover -s tests -v
 
@@ -28,12 +26,39 @@ Use the same setting when launching the lab:
 
 The adapter accepts only HTTP localhost or RFC1918 private IPv4 addresses. It rejects public hosts and HTTPS endpoints, disables environment-configured HTTP proxies, and never uses a cloud fallback.
 
+## Local memory
+
+The memory store uses SQLite and defaults to:
+
+    ~/.local/share/hyperspace-agi-lab/memory.sqlite3
+
+The application data directory is private to the current user; the database file is created with owner-only permissions where supported. The database is outside the Git repository.
+
+Examples:
+
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli save "Research goal: local-first cognitive AI." --tags research,goal
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli list
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli search "local-first"
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli show 1
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli export --output ./memory-export.json
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli delete 1
+
+Use the global --db option before the subcommand to select a separate database, for example:
+
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli --db /tmp/lab-demo.sqlite3 save "Temporary demo memory"
+
+Exports create a new owner-only file (mode 600 on POSIX) and refuse to overwrite an existing one. The database and JSON export are not encrypted; do not save credentials or highly sensitive information. Use --output - to write JSON to standard output. Deletion asks for confirmation unless --yes is supplied.
+
+Memory operations are explicit. The system does not automatically collect conversations, read unrelated files, inject stored text into model prompts, or execute memory contents. Store only information you intentionally choose to save.
+
 ## Resource limits
 
 - Prompt: 12,000 characters maximum
 - Generated output: 512 tokens maximum
 - Request timeout: 1 to 120 seconds
 - JSON response: 2 MiB maximum
+- Memory text: 12,000 characters maximum
+- Memory tags: up to 20 tags per entry, 48 characters each
 
 Start with qwen2.5:0.5b on low-memory machines. Avoid running multiple generations concurrently.
 
