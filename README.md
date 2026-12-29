@@ -24,7 +24,7 @@ A local-first research project exploring practical building blocks of general-pu
 
 ## Current status
 
-**Stages 1–5 (read-only planning and evaluation infrastructure) are implemented and tested.** The Ollama adapter has passed offline and live smoke tests. The SQLite memory store has automated tests for persistence, isolation, export, deletion, and database permissions. Inference includes saved memories only when their IDs are explicitly supplied. Stage 5 includes three documented planning cases and a sequential evaluation CLI; semantic quality scoring remains a human task.
+**Stages 1–5 (read-only planning and evaluation infrastructure) are implemented and tested.** The Ollama adapter has passed offline and live smoke tests. The SQLite memory store has automated tests for persistence, isolation, export, deletion, and database permissions. Inference includes saved memories only when their IDs are explicitly supplied. Stage 5 includes three documented planning cases and a sequential evaluation CLI. All three cases have completed live runs (3 structurally valid plans, 0 runtime failures); human rubric scoring remains pending. See docs/STAGE5_RESULTS.md.
 
 ## Run the offline tests
 

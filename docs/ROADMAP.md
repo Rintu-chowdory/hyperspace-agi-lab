@@ -50,4 +50,5 @@
 - [x] Keep planning proposal-only: no command execution, file writes, or external actions.
 - [x] Define a small documented evaluation set and human scoring protocol (`experiments/planner_cases.json`, `docs/PLANNER_EVALUATION.md`).
 - [x] Implement opt-in sequential evaluation CLI, local report output, and offline tests.
-- [ ] Run and human-review all evaluation cases on the local model.
+- [x] Run all three evaluation cases sequentially on the local model.
+- [ ] Obtain human rubric scores for all three plans; structural validity is not a quality score.
