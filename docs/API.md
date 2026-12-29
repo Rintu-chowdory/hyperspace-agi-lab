@@ -154,3 +154,23 @@ Example experiment:
       -d '{"goal_id":1,"title":"Baseline fixture run","hypothesis":"The fixture suite detects parser regressions.","method":"Run the offline test suite."}'
 
 Creating or updating these records does not execute experiments, call a model, select or inject memories, access external services, or modify evaluation reports. This API remains unauthenticated and must not be exposed outside loopback.
+
+
+### Evidence links (Stage 12B)
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| POST | /api/research/experiments/{id}/evidence | Link one existing local evaluation report and selected case IDs to an experiment |
+| GET | /api/research/experiments/{id}/evidence | List evidence links and calculate current redacted case aggregates |
+
+POST body example:
+
+    {
+      "report_id": "evaluation_20261229T190046Z",
+      "case_ids": ["dashboard-local", "python-tests"],
+      "note": "These cases test the parser and local dashboard requirements."
+    }
+
+A report must already exist in the configured local results directory. Case IDs must be present in that report. A report can be linked only once to a given experiment; a second link returns HTTP 409. Evidence links are stored in SQLite. GET summaries are computed from the current redacted report when requested and include selected-case counts, valid/failed outcomes, exact-phrase check counts, report-embedded human-scored counts, mean wall duration, and distinct quality flags. Missing/deleted reports are identified as unavailable rather than silently discarded.
+
+These are descriptive report aggregates, not semantic assessments. Exact-phrase checks are not semantic validation. Human scores saved in browser-local storage are not included; only scores embedded in the evaluation report are counted. The underlying evaluation report is never changed by linking evidence.

@@ -283,6 +283,48 @@ def make_handler(
                     return
                 self._send(200, {"items": items, "count": len(items), "limit": limit, "offset": offset})
                 return
+            evidence_match = re.fullmatch(r"/api/research/experiments/([0-9]+)/evidence", parsed.path)
+            if evidence_match:
+                experiment_id = int(evidence_match.group(1))
+                try:
+                    links = research.list_evidence(experiment_id)
+                except ResearchError as exc:
+                    self._error(404, "experiment_not_found", str(exc))
+                    return
+                evidence_items = []
+                for link in links:
+                    report = self._evaluation_summary(str(link["report_id"]))
+                    if report is None:
+                        evidence_items.append({"link": link, "available": False, "summary": None})
+                        continue
+                    selected_ids = set(link["case_ids"])
+                    selected = [case for case in report["cases"] if case["case_id"] in selected_ids]
+                    valid = sum(case["status"] == "valid_plan" for case in selected)
+                    failed = sum(case["status"] == "failed" for case in selected)
+                    checks_present = sum(case["requirement_check"] == "all_phrases_present" for case in selected)
+                    checks_missing = sum(case["requirement_check"] == "needs_human_review" for case in selected)
+                    scored = sum(case["human_scored"] for case in selected)
+                    durations = [case["duration_ms"] for case in selected if isinstance(case["duration_ms"], (int, float))]
+                    flags = sorted({flag for case in selected for flag in case["quality_flags"]})
+                    evidence_items.append({
+                        "link": link, "available": True,
+                        "summary": {"report_id": report["id"], "created_at": report["created_at"],
+                                    "model": report["model"], "selected_case_count": len(selected),
+                                    "missing_case_ids": sorted(selected_ids - {case["case_id"] for case in selected}),
+                                    "valid_plans": valid, "failed_cases": failed,
+                                    "exact_phrase_all_present": checks_present,
+                                    "exact_phrase_needs_review": checks_missing,
+                                    "report_embedded_human_scored_cases": scored,
+                                    "mean_wall_duration_ms": round(sum(durations) / len(durations), 2) if durations else None,
+                                    "quality_flags": flags}
+                    })
+                self._send(200, {"experiment_id": experiment_id, "items": evidence_items,
+                                 "count": len(evidence_items), "method": "redacted_report_case_aggregation_v1",
+                                 "limitations": ["Structural/runtime counts are not semantic quality or intelligence measures.",
+                                                 "Exact-phrase presence is not semantic validation.",
+                                                 "Browser-local human reviews are not included; only scores embedded in the report are counted.",
+                                                 "Summaries are computed from the current local report when read."]})
+                return
             if parsed.path == "/api/research/experiments":
                 params = parse_qs(parsed.query, keep_blank_values=True)
                 try:
@@ -409,6 +451,37 @@ def make_handler(
                         raise APIRequestError("Only title and description are supported.")
                     item = research.create_goal(payload.get("title"), payload.get("description", ""))
                 except (APIRequestError, ValueError) as exc:
+                    self._error(400, "invalid_request", str(exc))
+                    return
+                self._send(201, item)
+                return
+            evidence_match = re.fullmatch(r"/api/research/experiments/([0-9]+)/evidence", path)
+            if evidence_match:
+                try:
+                    payload = self._read_body()
+                    if set(payload) - {"report_id", "case_ids", "note"} or not {"report_id", "case_ids"}.issubset(payload):
+                        raise APIRequestError("report_id and case_ids are required; optional field: note.")
+                    report_id = payload["report_id"]
+                    report = self._evaluation_summary(report_id) if isinstance(report_id, str) else None
+                    if report is None:
+                        self._error(404, "evaluation_not_found", "A valid local evaluation report is required.")
+                        return
+                    case_ids = payload["case_ids"]
+                    if not isinstance(case_ids, list):
+                        raise APIRequestError("case_ids must be an array.")
+                    known = {case["case_id"] for case in report["cases"]}
+                    unknown = sorted(set(case_ids) - known) if all(isinstance(item, str) for item in case_ids) else []
+                    if unknown:
+                        raise APIRequestError("Unknown case IDs: " + ", ".join(unknown))
+                    item = research.link_evaluation_evidence(int(evidence_match.group(1)), report_id,
+                                                             case_ids, payload.get("note", ""))
+                except ResearchConflict as exc:
+                    self._error(409, "research_conflict", str(exc))
+                    return
+                except ResearchError as exc:
+                    self._error(404, "experiment_not_found", str(exc))
+                    return
+                except (APIRequestError, ValueError, TypeError) as exc:
                     self._error(400, "invalid_request", str(exc))
                     return
                 self._send(201, item)

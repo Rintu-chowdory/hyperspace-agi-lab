@@ -176,7 +176,14 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Keep tracking metadata-only: no model inference, automatic memory selection, experiment execution, or external actions.
 - [x] Add persistence, validation, API flow, and stale-update regression tests.
 
+### Stage 12B — Evidence-linked research summaries (implemented)
+- [x] Link a research experiment to an existing local evaluation report and explicitly selected case IDs.
+- [x] Validate report existence, case IDs, duplicate links, bounded notes, and experiment ownership.
+- [x] Compute read-only summaries from redacted report case data: valid/failed counts, exact-phrase check counts, report-embedded human review counts, timing, and quality flags.
+- [x] Display linked evidence and its caveats in the local research dashboard.
+- [x] Keep evaluation reports immutable and distinguish report-embedded reviews from browser-local annotations.
+- [x] Add persistence, validation, duplicate-link, report/case reference, API aggregation, and regression tests.
+
 ### Planned follow-up stages
-- [ ] Stage 12B — Evidence-linked research summaries using only explicitly selected evaluation reports and review records.
 - [ ] Stage 12C — Memory-informed experiment suggestions with visible evidence and user approval; no automatic execution.
 - [ ] Stage 12D — Human feedback analysis and progress reporting with sample counts and clear heuristic limitations.

@@ -88,6 +88,17 @@ class ResearchStore:
                 FOREIGN KEY(goal_id) REFERENCES research_goals(id) ON DELETE RESTRICT
             )""")
             db.execute("CREATE INDEX IF NOT EXISTS idx_research_experiments_goal ON research_experiments(goal_id, id DESC)")
+            db.execute("""CREATE TABLE IF NOT EXISTS research_evidence (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                experiment_id INTEGER NOT NULL,
+                report_id TEXT NOT NULL,
+                case_ids_json TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                UNIQUE(experiment_id, report_id),
+                FOREIGN KEY(experiment_id) REFERENCES research_experiments(id) ON DELETE RESTRICT
+            )""")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_research_evidence_experiment ON research_evidence(experiment_id, id DESC)")
 
     @staticmethod
     def _clean_text(value: str, field: str, maximum: int, *, required: bool = False) -> str:
@@ -204,3 +215,53 @@ class ResearchStore:
                        (status, outcome, notes, now, experiment_id))
             updated = db.execute("SELECT * FROM research_experiments WHERE id = ?", (experiment_id,)).fetchone()
         return dict(updated)
+
+    def link_evaluation_evidence(self, experiment_id: int, report_id: str,
+                                 case_ids: list[str], note: str = "") -> dict[str, object]:
+        experiment_id = self._positive_id(experiment_id)
+        if not isinstance(report_id, str) or not report_id or len(report_id) > 80:
+            raise ValueError("report_id must be a non-empty string up to 80 characters.")
+        if not isinstance(case_ids, list) or not 1 <= len(case_ids) <= 100:
+            raise ValueError("case_ids must contain between 1 and 100 case IDs.")
+        if any(not isinstance(item, str) or not item or len(item) > 80 for item in case_ids):
+            raise ValueError("Every case ID must be a non-empty string up to 80 characters.")
+        if len(case_ids) != len(set(case_ids)):
+            raise ValueError("Duplicate case IDs are not allowed.")
+        note = self._clean_text(note, "note", 1000)
+        now = _now()
+        with self._connection() as db:
+            if db.execute("SELECT 1 FROM research_experiments WHERE id = ?", (experiment_id,)).fetchone() is None:
+                raise ResearchError("Experiment not found.")
+            try:
+                cursor = db.execute(
+                    "INSERT INTO research_evidence(experiment_id, report_id, case_ids_json, note, created_at) VALUES (?, ?, ?, ?, ?)",
+                    (experiment_id, report_id, json_dumps(case_ids), note, now),
+                )
+            except sqlite3.IntegrityError as exc:
+                raise ResearchConflict("This evaluation report is already linked to this experiment.") from exc
+            row = db.execute("SELECT * FROM research_evidence WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        return self._evidence_dict(row)
+
+    @staticmethod
+    def _evidence_dict(row: sqlite3.Row) -> dict[str, object]:
+        return {"id": row["id"], "experiment_id": row["experiment_id"],
+                "report_id": row["report_id"], "case_ids": json_loads(row["case_ids_json"]),
+                "note": row["note"], "created_at": row["created_at"]}
+
+    def list_evidence(self, experiment_id: int) -> list[dict[str, object]]:
+        experiment_id = self._positive_id(experiment_id)
+        with self._connection() as db:
+            if db.execute("SELECT 1 FROM research_experiments WHERE id = ?", (experiment_id,)).fetchone() is None:
+                raise ResearchError("Experiment not found.")
+            rows = db.execute("SELECT * FROM research_evidence WHERE experiment_id = ? ORDER BY id DESC", (experiment_id,)).fetchall()
+        return [self._evidence_dict(row) for row in rows]
+
+
+def json_dumps(value: object) -> str:
+    import json
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def json_loads(value: str) -> object:
+    import json
+    return json.loads(value)

@@ -45,6 +45,24 @@ class ResearchStoreTests(unittest.TestCase):
         with self.assertRaises(ResearchError):
             self.store.create_experiment(999, "Missing", "No parent goal.")
 
+    def test_evidence_links_are_persistent_and_unique_per_report(self):
+        goal = self.store.create_goal("Validate evidence links")
+        experiment = self.store.create_experiment(goal["id"], "Report review", "A report contains useful evidence.")
+        link = self.store.link_evaluation_evidence(experiment["id"], "evaluation_20261229T190046Z", ["case-a", "case-b"], "Relevant test cases.")
+        self.assertEqual(link["case_ids"], ["case-a", "case-b"])
+        reopened = ResearchStore(self.path)
+        self.assertEqual(reopened.list_evidence(experiment["id"])[0]["report_id"], "evaluation_20261229T190046Z")
+        with self.assertRaises(ResearchConflict):
+            reopened.link_evaluation_evidence(experiment["id"], "evaluation_20261229T190046Z", ["case-a"])
+
+    def test_evidence_link_validation(self):
+        goal = self.store.create_goal("Evidence validation")
+        experiment = self.store.create_experiment(goal["id"], "Evidence", "Validate selected case references.")
+        for case_ids in ([], ["same", "same"], ["x" * 81]):
+            with self.subTest(case_ids=case_ids):
+                with self.assertRaises(ValueError):
+                    self.store.link_evaluation_evidence(experiment["id"], "evaluation_20261229T190046Z", case_ids)
+
     def test_validation_rejects_bad_values(self):
         with self.assertRaises(ValueError):
             self.store.create_goal(" ")

@@ -257,6 +257,62 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 409)
         self.assertEqual(body["error"]["code"], "research_conflict")
 
+    def _write_evidence_report(self):
+        report_id = "evaluation_20261229T190046Z"
+        payload = {
+            "created_at": "2026-12-29T19:00:46+00:00", "evaluation_type": "local_planner_sequential",
+            "model": "qwen2.5:0.5b", "execution_performed": True,
+            "summary": {"total_cases": 2, "valid_plans": 1, "failed_cases": 1, "human_scored_cases": 0},
+            "results": [
+                {"case_id": "case-a", "status": "valid_plan", "metrics": {"wall_duration_ns": 1000000000},
+                 "requirement_check": {"status": "all_phrases_present"}, "quality_diagnostics": {"flags": ["heuristic_flag"]},
+                 "human_review": {"scored": False}},
+                {"case_id": "case-b", "status": "failed", "metrics": {"wall_duration_ns": 3000000000},
+                 "requirement_check": {"status": "unavailable"}, "quality_diagnostics": {"flags": []},
+                 "human_review": {"scored": False}},
+            ],
+        }
+        (self.reports / f"{report_id}.json").write_text(json.dumps(payload), encoding="utf-8")
+        return report_id
+
+    def test_evidence_link_api_and_aggregated_summary(self):
+        _, goal = self.post_json("/api/research/goals", {"title": "Evidence summary"})
+        _, experiment = self.post_json("/api/research/experiments", {
+            "goal_id": goal["id"], "title": "Link report", "hypothesis": "Selected cases provide measurable evidence."
+        })
+        report_id = self._write_evidence_report()
+        status, link = self.post_json(f"/api/research/experiments/{experiment['id']}/evidence", {
+            "report_id": report_id, "case_ids": ["case-a", "case-b"], "note": "Both outcomes matter."
+        })
+        self.assertEqual(status, 201)
+        self.assertEqual(link["case_ids"], ["case-a", "case-b"])
+        _, result = self.get_json(f"/api/research/experiments/{experiment['id']}/evidence")
+        summary = result["items"][0]["summary"]
+        self.assertEqual(summary["selected_case_count"], 2)
+        self.assertEqual(summary["valid_plans"], 1)
+        self.assertEqual(summary["failed_cases"], 1)
+        self.assertEqual(summary["exact_phrase_all_present"], 1)
+        self.assertEqual(summary["mean_wall_duration_ms"], 2000.0)
+        self.assertIn("heuristic_flag", summary["quality_flags"])
+        self.assertEqual(result["method"], "redacted_report_case_aggregation_v1")
+
+    def test_evidence_link_rejects_missing_report_unknown_case_and_duplicates(self):
+        _, goal = self.post_json("/api/research/goals", {"title": "Evidence validation"})
+        _, experiment = self.post_json("/api/research/experiments", {
+            "goal_id": goal["id"], "title": "Evidence", "hypothesis": "Invalid links are rejected."
+        })
+        path = f"/api/research/experiments/{experiment['id']}/evidence"
+        status, _, _ = self.request("POST", path, json.dumps({"report_id": "evaluation_20261229T190046Z", "case_ids": ["case-a"]}).encode(), {"Content-Type": "application/json"})
+        self.assertEqual(status, 404)
+        report_id = self._write_evidence_report()
+        status, _, _ = self.request("POST", path, json.dumps({"report_id": report_id, "case_ids": ["missing"]}).encode(), {"Content-Type": "application/json"})
+        self.assertEqual(status, 400)
+        payload = {"report_id": report_id, "case_ids": ["case-a"]}
+        self.assertEqual(self.request("POST", path, json.dumps(payload).encode(), {"Content-Type": "application/json"})[0], 201)
+        status, _, body = self.request("POST", path, json.dumps(payload).encode(), {"Content-Type": "application/json"})
+        self.assertEqual(status, 409)
+        self.assertEqual(body["error"]["code"], "research_conflict")
+
     def test_non_json_content_type_is_rejected(self):
         with self.assertRaises(HTTPError) as caught:
             self.post_json("/api/plans", {"goal": "A goal"}, "text/plain")
