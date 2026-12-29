@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Local-first Hyperspace AGI Lab research dashboard">
+  <title>Hyperspace AGI Lab — Research Console</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="Hyperspace AGI Lab home"><span class="brand-mark">H</span><span><strong>HYPERSPACE</strong><small>AGI LAB / RESEARCH CONSOLE</small></span></a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav aria-label="Main navigation">
+        <a class="nav-link active" href="#overview" data-view="overview"><span>◫</span> Overview</a>
+        <a class="nav-link" href="#planner" data-view="planner"><span>⌘</span> Planner</a>
+        <a class="nav-link" href="#evaluations" data-view="evaluations"><span>▤</span> Evaluations</a>
+        <a class="nav-link" href="#memories" data-view="memories"><span>◈</span> Memory store</a>
+      </nav>
+      <div class="sidebar-bottom"><span class="live-dot"></span><span>LOCAL INSTANCE</span><small>Loopback only · No telemetry</small></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><div class="eyebrow">RESEARCH ENVIRONMENT / LOCAL</div><h1 id="page-title">Overview</h1></div><div class="top-actions"><span class="connection" id="connection-state"><i></i> Checking API</span><button class="icon-button" id="refresh-all" title="Refresh dashboard" aria-label="Refresh dashboard">↻</button></div></header>
+      <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+      <section class="view active" id="view-overview">
+        <div class="welcome"><div><div class="eyebrow">SYSTEM SNAPSHOT</div><h2>Your research, in one place.</h2><p>A local-first workspace for planning, memory and measurable experiments.</p></div><div class="orb" aria-hidden="true"><span></span></div></div>
+        <div class="stat-grid">
+          <article class="stat-card"><div class="stat-label">API STATUS <span class="stat-icon">⌁</span></div><div class="stat-value" id="stat-api">—</div><div class="stat-foot" id="stat-api-foot">Waiting for health check</div></article>
+          <article class="stat-card"><div class="stat-label">SAVED MEMORIES <span class="stat-icon">◈</span></div><div class="stat-value" id="stat-memories">—</div><div class="stat-foot">Local SQLite · read-only here</div></article>
+          <article class="stat-card"><div class="stat-label">EVALUATION RUNS <span class="stat-icon">▤</span></div><div class="stat-value" id="stat-evals">—</div><div class="stat-foot">Redacted report summaries</div></article>
+          <article class="stat-card"><div class="stat-label">PLAN EXECUTION <span class="stat-icon">⛨</span></div><div class="stat-value">DISABLED</div><div class="stat-foot">Human review required</div></article>
+        </div>
+        <div class="section-heading"><div><div class="eyebrow">ENVIRONMENT</div><h3>Runtime status</h3></div><span class="subtle">Live API data</span></div>
+        <div class="panel runtime-panel"><div class="runtime-row"><span>Project</span><strong id="runtime-project">—</strong></div><div class="runtime-row"><span>API version</span><strong id="runtime-version">—</strong></div><div class="runtime-row"><span>Access boundary</span><strong class="safe-text" id="runtime-access">—</strong></div><div class="runtime-row"><span>Planner execution</span><strong class="safe-text">Disabled</strong></div><div class="runtime-row"><span>Default model</span><strong>qwen2.5:0.5b</strong></div></div>
+        <div class="section-heading"><div><div class="eyebrow">SHORTCUTS</div><h3>Research tools</h3></div></div>
+        <div class="shortcut-grid"><a href="#planner" class="shortcut"><span class="shortcut-icon">⌘</span><strong>Create a plan</strong><small>Submit a goal for local model review →</small></a><a href="#evaluations" class="shortcut"><span class="shortcut-icon">▤</span><strong>Inspect evaluations</strong><small>Review experiment history and metrics →</small></a><a href="#memories" class="shortcut"><span class="shortcut-icon">◈</span><strong>Browse memory</strong><small>Search explicitly saved local memories →</small></a></div>
+      </section>
+      <section class="view" id="view-planner">
+        <div class="page-intro"><div class="eyebrow">LOCAL INFERENCE / HUMAN IN THE LOOP</div><h2>Research planner</h2><p>Turn a research goal into a structured proposal. Nothing is executed automatically.</p></div>
+        <form id="planner-form" class="panel planner-form"><label for="goal">Research goal</label><textarea id="goal" maxlength="4000" required placeholder="Example: Build a responsive local research dashboard with accessible navigation and API health monitoring."></textarea><div class="form-grid"><div><label for="model">Local model</label><input id="model" value="qwen2.5:0.5b" maxlength="128" required></div><div><label for="max-tokens">Output budget</label><select id="max-tokens"><option>64</option><option selected>96</option><option>128</option><option>192</option><option>256</option></select></div><div><label for="timeout">Timeout (seconds)</label><select id="timeout"><option>30</option><option selected>90</option><option>120</option></select></div></div>
+        <label for="requirements">Requirements <span class="label-hint">One per line · optional · max 10</span></label><textarea id="requirements" class="requirements-input" placeholder="local-only&#10;accessible interface&#10;automated tests"></textarea>
+        <div class="memory-select"><div><strong>Explicit memory context</strong><small>Only selected memories are sent with this request.</small></div><div id="planner-memory-options" class="memory-options">Loading saved memories…</div></div>
+        <div class="form-footer"><span class="subtle">Local Ollama inference may take a while on CPU.</span><button class="primary-button" id="plan-submit" type="submit">Generate proposal <span>↗</span></button></div></form>
+        <div id="plan-result" class="panel result-panel" hidden></div>
+      </section>
+      <section class="view" id="view-evaluations">
+        <div class="page-intro"><div class="eyebrow">EXPERIMENT TRACKING</div><h2>Evaluation history</h2><p>Inspect redacted run summaries, timing and requirement-check signals. These are not semantic quality scores.</p></div>
+        <div class="toolbar"><span id="evaluation-count" class="subtle">Loading reports…</span><button class="secondary-button" id="refresh-evaluations">↻ Refresh</button></div><div id="evaluation-list" class="evaluation-list"></div><div id="evaluation-detail" class="panel detail-panel" hidden></div>
+      </section>
+      <section class="view" id="view-memories">
+        <div class="page-intro"><div class="eyebrow">PERSISTENT CONTEXT / SQLITE</div><h2>Memory store</h2><p>Browse and search saved local memories. This dashboard does not create, edit or delete memory records.</p></div>
+        <form id="memory-search-form" class="search-bar"><span>⌕</span><input id="memory-query" maxlength="120" placeholder="Search memory content or tags…" aria-label="Search memories"><button class="secondary-button" type="submit">Search</button><button class="text-button" type="button" id="clear-memory-search">Clear</button></form><div class="toolbar"><span id="memory-count" class="subtle">Loading memories…</span><button class="secondary-button" id="refresh-memories">↻ Refresh</button></div><div id="memory-list" class="memory-list"></div>
+      </section>
+      <footer class="footer"><span>HYPERSPACE AGI LAB</span><span>Independent research project · Local-first · Not AGI / ASI</span></footer>
+    </main>
+  </div>
+</body>
+</html>

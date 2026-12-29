@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import json
 import math
+import mimetypes
 import re
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from .client import DEFAULT_MODEL, OllamaClient, OllamaError
 from .memory import MemoryStore
@@ -18,6 +19,8 @@ MAX_SEARCH_CHARS = 120
 MAX_EVALUATION_REPORT_BYTES = 2 * 1024 * 1024
 EVALUATION_ID_PATTERN = re.compile(r"evaluation_[0-9]{8}T[0-9]{6}Z\Z")
 DEFAULT_EVALUATION_DIR = Path(__file__).resolve().parents[2] / "experiments" / "results"
+DEFAULT_WEB_DIR = Path(__file__).resolve().parents[2] / "web"
+MAX_STATIC_FILE_BYTES = 1024 * 1024
 
 
 class APIRequestError(ValueError):
@@ -55,6 +58,7 @@ def make_handler(
     memory_store: MemoryStore | None = None,
     planner_factory: Callable[[float], Planner] | None = None,
     evaluation_dir: str | Path | None = None,
+    web_dir: str | Path | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     store = memory_store or MemoryStore()
 
@@ -63,6 +67,7 @@ def make_handler(
 
     create_planner = planner_factory or default_planner_factory
     reports_dir = Path(evaluation_dir) if evaluation_dir is not None else DEFAULT_EVALUATION_DIR
+    static_dir = Path(web_dir) if web_dir is not None else DEFAULT_WEB_DIR
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "HyperspaceLabAPI/0.1"
@@ -161,8 +166,46 @@ def make_handler(
                 "redacted": True,
             }
 
+        def _serve_static(self, request_path: str) -> bool:
+            """Serve only the dashboard entry point and its local assets."""
+            decoded = unquote(request_path)
+            if decoded == "/":
+                relative = "index.html"
+            elif decoded.startswith("/assets/"):
+                relative = "assets/" + decoded.removeprefix("/assets/")
+            else:
+                return False
+            try:
+                root = static_dir.resolve(strict=True)
+                candidate = static_dir / relative
+                if candidate.is_symlink() or not candidate.is_file():
+                    return False
+                resolved = candidate.resolve(strict=True)
+                if root not in resolved.parents or resolved.stat().st_size > MAX_STATIC_FILE_BYTES:
+                    return False
+                body = resolved.read_bytes()
+            except (OSError, RuntimeError):
+                return False
+            content_type = mimetypes.guess_type(resolved.name)[0] or "application/octet-stream"
+            if content_type not in ("text/html", "text/css", "text/javascript", "application/javascript"):
+                return False
+            self.send_response(200)
+            self.send_header("Content-Type", content_type + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+            self.end_headers()
+            self.wfile.write(body)
+            return True
+
         def do_GET(self) -> None:  # noqa: N802 - stdlib handler contract
             parsed = urlsplit(self.path)
+            if parsed.path == "/" or parsed.path.startswith("/assets/"):
+                if self._serve_static(parsed.path):
+                    return
+                self._error(404, "not_found", "Dashboard asset not found.")
+                return
             if parsed.path == "/health":
                 self._send(200, {"status": "ok", "service": "hyperspace-agi-lab-api"})
                 return
@@ -342,7 +385,7 @@ def make_handler(
     return Handler
 
 
-def serve(host: str = "127.0.0.1", port: int = 8765) -> None:
+def serve(host: str = "127.0.0.1", port: int = 8766) -> None:
     """Serve the API on loopback only; public bind addresses are rejected."""
     if host not in ("127.0.0.1", "localhost", "::1"):
         raise ValueError("The API may bind only to a loopback address.")

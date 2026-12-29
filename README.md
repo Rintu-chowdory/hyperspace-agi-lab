@@ -21,11 +21,29 @@ A local-first research project exploring practical building blocks of general-pu
 4. **Read-only planner** — asks the local model for a bounded, validated JSON plan; proposals are never executed.
 5. **Research evaluation runner** — sequential, opt-in local runs with latency/resource metadata, human-review scoring fields, and transparent exact-phrase requirement checks.
 6. **Safety layer** — refuses public model endpoints and keeps model-generated content out of command execution.
-7. **Local HTTP API (Stage 8 foundation)** — loopback-only health/status, read-only memory access, and validated proposal-only planner requests.
+7. **Local HTTP API** — loopback-only health/status, read-only memory access, redacted evaluation history, and validated proposal-only planner requests.
+8. **Research dashboard (Stage 9)** — a responsive, same-origin local web console for runtime health, planner proposals, redacted evaluation metrics, and explicitly selected memory context.
 
 ## Current status
 
-**Stages 1–5 (read-only planning and evaluation infrastructure) are implemented and tested.** The Ollama adapter has passed offline and live smoke tests. The SQLite memory store has automated tests for persistence, isolation, export, deletion, and database permissions. Inference includes saved memories only when their IDs are explicitly supplied. Stage 5 includes three documented planning cases and a sequential evaluation CLI. All three cases have completed Stage 5 live runs (3 structurally valid plans, 0 runtime failures). Stage 6 passes case-specific requirements into the planner and reports exact-phrase presence separately; this heuristic is not semantic validation. Stage 6 adds requirement-aware prompts and exact-phrase heuristic checks. Its dashboard smoke test was structurally valid but matched 0/4 required phrases; the full three-case run did not complete on this CPU-only machine. See docs/STAGE5_RESULTS.md, docs/STAGE6_RESULTS.md, and docs/STAGE7_RESULTS.md.
+**Stage 9 — Research Dashboard:** the first local dashboard implementation is now included. It provides:
+
+- **Live API health and system status** — connection state, project/API version, loopback boundary, memory count, and evaluation count.
+- **Evaluation history and experiment metrics** — browse redacted reports, case status, elapsed time, requirement-check signals, and human-scoring status.
+- **Planner interface** — submit a goal to the local planner, choose model/output limits, add requirements, and explicitly select saved memory IDs. Results are proposals only.
+- **Memory browser and search** — view and search saved local memories and tags; the dashboard is read-only and cannot edit or delete memory.
+- **Model and inference information** — select the configured local model and inspect the inference duration returned by a planner request.
+- **Human-control boundary** — clear indication that no plan is executed by the dashboard.
+- **Local privacy and security** — same-origin API calls, no analytics or third-party assets, restrictive content-security policy, and loopback-only serving.
+
+Start the combined dashboard and API with:
+
+    PYTHONPATH=src python3 -m hyperspace_lab.api_cli --host 127.0.0.1 --port 8766
+
+Then open **http://127.0.0.1:8766/** on the Kali machine. The dashboard uses the same local API origin; do not expose this service through a public tunnel, reverse proxy, or port forwarding. Planner submissions invoke local inference and can be slow on CPU-only hardware. The dashboard does not trigger inference until you submit a goal.
+
+
+The inference, memory, planning, evaluation, and loopback API foundations are implemented. Stage 5 completed three sequential live evaluation cases (three structurally valid plans, zero runtime failures). Stage 6's exact-phrase checks are diagnostic heuristics, not semantic validation; its live smoke test matched 0/4 required phrases. Stage 7's compact planner protocol and alternative-model benchmark remain inconclusive on this CPU-limited machine; no live planner-quality improvement is claimed. Stage 8 added and hardened the local API. Stage 9 adds the first dashboard implementation. See the stage-specific reports in `docs/` for evidence and limitations.
 
 ## Run the offline tests
 
@@ -80,13 +98,18 @@ Stage 7A/7B added fail-closed task validation. Stage 7C shortened the prompt, lo
 
 ## Local HTTP API (Stage 8)
 
-Start the loopback-only API in the foreground:
+Start the loopback-only API and dashboard in the foreground:
 
-    PYTHONPATH=src python3 -m hyperspace_lab.api_cli --host 127.0.0.1 --port 8765
+    PYTHONPATH=src python3 -m hyperspace_lab.api_cli --host 127.0.0.1 --port 8766
 
-Available endpoints include `GET /health`, `GET /api/status`, read-only memory list/search/detail endpoints, and `POST /api/plans` for validated proposals. Planner memory context is opt-in through explicit memory IDs. The API rejects public bind addresses and does not execute plans. See [the API contract and safety limits](docs/API.md).
+Available endpoints include `GET /health`, `GET /api/status`, read-only memory list/search/detail endpoints, redacted evaluation history, and `POST /api/plans` for validated proposals. Planner memory context is opt-in through explicit memory IDs. The API rejects public bind addresses and does not execute plans. See [the API contract and safety limits](docs/API.md).
 
 
 The loopback-only local API also provides redacted, read-only evaluation history endpoints. They omit goals, prompts, plans, model excerpts, and raw report contents. See docs/API.md.
 
 Stage 8C hardens the local API with structured JSON errors, strict request validation, explicit HTTP method handling, and no cross-origin CORS access.
+
+
+## Dashboard roadmap
+
+The dashboard feature set is being developed in stages. The current local release includes the overview, proposal-only planner, evaluation history, memory browser/search, model selection, and runtime status. Planned follow-up work includes richer experiment comparisons and charts, explicit human review/scoring workflows, improved accessibility and interaction tests, and a deployment-ready frontend/API architecture. Any hosted frontend must keep private memory and local inference endpoints off the public internet.

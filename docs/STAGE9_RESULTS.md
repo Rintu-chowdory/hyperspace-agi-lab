@@ -1,0 +1,37 @@
+# Stage 9 — Research Dashboard
+
+## Initial implementation
+
+The project now includes a responsive, dependency-free dashboard in `web/`, served by the existing loopback-only Python API on the same origin. The dashboard provides:
+
+- Live API health and runtime status.
+- Memory and evaluation counts.
+- Planner form with model, token budget, timeout, requirements, and explicit memory-ID selection.
+- Proposal rendering that labels output as unexecuted and requiring human review.
+- Read-only memory browser and content/tag search.
+- Redacted evaluation list and detail views with case status, duration, requirement-check status, quality flags, and human-scoring status.
+
+## Security and privacy
+
+- API remains bound to loopback only; default port is 8766.
+- Dashboard and API share one origin; no CORS exception is added.
+- No analytics, external scripts, fonts, images, or CDN dependencies.
+- Static files are served only from the project `web/` directory, with path containment, symlink rejection, and a 1 MiB file limit.
+- Static responses use a restrictive content-security policy and `nosniff`.
+- Memory and evaluation reads remain read-only. Planner inference occurs only after an explicit form submission.
+- No plan execution or external action is provided.
+
+## Validation
+
+## Verification results
+
+- Full Python test suite: **68/68 passed**.
+- `python3 -m compileall -q src tests`: passed.
+- `node --check web/assets/app.js`: passed.
+- `git diff --check`: passed.
+- Live HTTP checks on `127.0.0.1:8766`: `/`, `/assets/styles.css`, `/assets/app.js`, `/health`, `/api/status`, `/api/memories?limit=1`, and `/api/evaluations?limit=1` all returned HTTP 200.
+- Headless Chrome rendered the dashboard successfully; a screenshot was captured locally for visual inspection. The overview displayed API connected, one saved memory, and 13 evaluation reports from the local data available at test time.
+- Existing Kali Monitor Agent on port 8765 remained untouched.
+- No live planner inference was triggered during dashboard validation.
+
+No production deployment is part of Stage 9. Browser-level interaction tests and the richer follow-up items remain open.

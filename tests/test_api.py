@@ -77,6 +77,34 @@ class APITests(unittest.TestCase):
         with urlopen(request, timeout=2) as response:
             return response.status, json.loads(response.read())
 
+    def test_dashboard_and_assets_are_served_same_origin(self):
+        web = Path(self.temp.name) / "web"
+        (web / "assets").mkdir(parents=True)
+        (web / "index.html").write_text("<!doctype html><title>Test dashboard</title>", encoding="utf-8")
+        (web / "assets" / "app.js").write_text("console.log('local');", encoding="utf-8")
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        handler = make_handler(self.store, lambda _timeout: FakePlanner(), self.reports, web)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = f"http://127.0.0.1:{self.server.server_port}"
+        request = Request(self.base + "/", method="GET")
+        with urlopen(request, timeout=2) as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn("text/html", response.headers.get("Content-Type", ""))
+            self.assertIn("frame-ancestors 'none'", response.headers.get("Content-Security-Policy", ""))
+            self.assertIn(b"Test dashboard", response.read())
+        request = Request(self.base + "/assets/app.js", method="GET")
+        with urlopen(request, timeout=2) as response:
+            self.assertIn(b"local", response.read())
+
+    def test_dashboard_path_traversal_is_not_served(self):
+        status, _, body = self.request("GET", "/assets/%2e%2e/README.md")
+        self.assertEqual(status, 404)
+        self.assertEqual(body["error"]["code"], "not_found")
+
     def test_health_and_status(self):
         status, health = self.get_json("/health")
         self.assertEqual(status, 200)

@@ -6,7 +6,7 @@ The API is a small standard-library HTTP server for local dashboard development.
 
 From the repository root:
 
-    PYTHONPATH=src python3 -m hyperspace_lab.api_cli --host 127.0.0.1 --port 8765
+    PYTHONPATH=src python3 -m hyperspace_lab.api_cli --host 127.0.0.1 --port 8766
 
 Stop with Ctrl+C. The server is foreground-only and does not install or enable a system service.
 
@@ -25,15 +25,15 @@ Stop with Ctrl+C. The server is foreground-only and does not install or enable a
 
 Example health check:
 
-    curl http://127.0.0.1:8765/health
+    curl http://127.0.0.1:8766/health
 
 Example memory list:
 
-    curl 'http://127.0.0.1:8765/api/memories?limit=20'
+    curl 'http://127.0.0.1:8766/api/memories?limit=20'
 
 Example plan request:
 
-    curl -X POST http://127.0.0.1:8765/api/plans \
+    curl -X POST http://127.0.0.1:8766/api/plans \
       -H 'Content-Type: application/json' \
       -d '{"goal":"Build a local research dashboard","model":"qwen2.5:0.5b","max_tokens":96,"timeout":45}'
 
@@ -85,3 +85,8 @@ Stage 8C adds consistent JSON errors, explicit method rejection, stricter memory
 ## Stage 8 initial smoke test
 
 On 2026-12-29, the API was started locally on port 18765 and the following requests returned HTTP 200: `/health`, `/api/status`, and `/api/memories?limit=2`. The memory endpoint returned the existing local entry without modifying it. The server was then stopped. Planner inference was not triggered by this smoke test, avoiding another model load after the Stage 7D resource-constrained attempt; the planner endpoint is covered by offline tests with a fake planner.
+
+
+## Local dashboard (Stage 9)
+
+Open `http://127.0.0.1:8766/` after starting the API. The static dashboard is served by this same Python process; no separate frontend server, CORS exception, remote CDN, analytics, or cloud dependency is used. It consumes the existing health, status, memory, evaluation, and planner endpoints. Static files are limited to the project `web/` directory, regular files only, and a 1 MiB per-file limit.

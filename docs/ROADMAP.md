@@ -108,3 +108,10 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Confirm no cross-origin CORS access is enabled; document same-origin browser policy.
 - [x] Add regression tests for API errors, methods, query validation, and request edge cases.
 - [x] Review API error handling and same-origin browser policy before dashboard development.
+
+
+## Stage 9 — Local research dashboard
+
+**Initial implementation:** same-origin static dashboard served by the loopback-only Python API. Includes health/status overview, proposal-only planner form, explicit memory selection, read-only memory browser/search, and redacted evaluation history with diagnostic metrics. No automatic inference, plan execution, CORS, analytics, or third-party assets.
+
+**Follow-up:** browser-level interaction/accessibility testing, richer experiment comparisons and visualizations, and human review/scoring workflow. Deployment is deferred to Stage 10 and must not expose private local inference or memory endpoints.
