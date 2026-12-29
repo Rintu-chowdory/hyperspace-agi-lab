@@ -117,4 +117,4 @@ The dashboard feature set is being developed in stages. The current local releas
 
 ## Public website and deployment boundary
 
-The `site/` directory is a separate, static public landing page intended for Vercel deployment. It contains project information and links to public documentation only. It does **not** host or proxy the interactive local dashboard, private API, Ollama inference, SQLite memory, or evaluation report contents. The interactive dashboard remains available only on the local Kali machine at `http://127.0.0.1:8766/`.
+The `site/` directory is a separate, static public landing page deployed at https://hyperspace-agi-lab.vercel.app/. It contains project information and links to public documentation only. It does **not** host or proxy the interactive local dashboard, private API, Ollama inference, SQLite memory, or evaluation report contents. The interactive dashboard remains available only on the local Kali machine at `http://127.0.0.1:8766/`.
