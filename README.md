@@ -22,11 +22,11 @@ A local-first research project exploring practical building blocks of general-pu
 5. **Research evaluation runner** — sequential, opt-in local runs with latency/resource metadata, human-review scoring fields, and transparent exact-phrase requirement checks.
 6. **Safety layer** — refuses public model endpoints and keeps model-generated content out of command execution.
 7. **Local HTTP API** — loopback-only health/status, read-only memory access, redacted evaluation history, and validated proposal-only planner requests.
-8. **Research dashboard (Stages 9–12C)** — a responsive, same-origin local web console for runtime health, planner proposals, redacted evaluation metrics, memory editing/version history, explainable search diagnostics, persistent research-goal/experiment tracking, evidence links from selected local evaluation cases, and approval-gated suggestions grounded in explicitly selected saved memories.
+8. **Research dashboard (Stages 9–12D)** — a responsive, same-origin local web console for runtime health, planner proposals, redacted evaluation metrics, memory editing/version history, explainable search diagnostics, persistent research-goal/experiment tracking, evidence links from selected local evaluation cases, approval-gated suggestions grounded in explicitly selected saved memories, and local progress reports combining linked evidence with browser-local human feedback.
 
 ## Current status
 
-**Stage 12 — Adaptive Research Intelligence:** Stage 12A adds persistent goals and experiment records. Stage 12B lets you link an experiment to selected cases from an existing local evaluation report and inspect transparent, read-only evidence summaries. Stage 12C proposes bounded follow-up experiments using only memory IDs explicitly selected by the user; its lexical ranking is a heuristic, not semantic understanding. Suggestions are not saved or executed unless the user separately approves registration, and registration creates a planned record only. No experiment is run automatically. See [Stage 12 results](docs/STAGE12_RESULTS.md).
+**Stage 12 — Adaptive Research Intelligence:** Stage 12A adds persistent goals and experiment records. Stage 12B lets you link an experiment to selected cases from an existing local evaluation report and inspect transparent, read-only evidence summaries. Stage 12C proposes bounded follow-up experiments using only memory IDs explicitly selected by the user; its lexical ranking is a heuristic, not semantic understanding. Stage 12D generates a browser-local research progress report combining goal/experiment records, linked evaluation evidence, and matching browser-local human reviews. Repeated note terms are lexical counts, not sentiment analysis. Reports are descriptive, not hypothesis verdicts, and can be exported as Markdown. No experiment is run automatically. See [Stage 12 results](docs/STAGE12_RESULTS.md).
 
 
 **Stage 9 — Research Dashboard:** the first local dashboard implementation is now included. It provides:
@@ -117,7 +117,7 @@ Stage 8C hardens the local API with structured JSON errors, strict request valid
 
 ## Dashboard roadmap
 
-The dashboard feature set is being developed in stages. The current local release includes the overview, proposal-only planner, evaluation history and comparisons, browser-local human review history, memory editing/version restore, explainable lexical memory search, persistent research-goal/experiment tracking, evidence links from selected local evaluation cases, and approval-gated suggestions grounded in explicitly selected saved memories. The local dashboard and API remain loopback-only. Any hosted frontend must keep private memory and local inference endpoints off the public internet.
+The dashboard feature set is being developed in stages. The current local release includes the overview, proposal-only planner, evaluation history and comparisons, browser-local human review history, memory editing/version restore, explainable lexical memory search, persistent research-goal/experiment tracking, evidence links from selected local evaluation cases, approval-gated suggestions grounded in explicitly selected saved memories, and local progress reports combining linked evidence with browser-local human feedback. The local dashboard and API remain loopback-only. Any hosted frontend must keep private memory and local inference endpoints off the public internet.
 
 ## Public website and deployment boundary
 

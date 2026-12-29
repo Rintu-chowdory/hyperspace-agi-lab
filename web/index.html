@@ -7,6 +7,7 @@
   <meta name="description" content="Local-first Hyperspace AGI Lab research dashboard">
   <title>Hyperspace AGI Lab — Research Console</title>
   <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/progress-report.js" defer></script>
   <script src="/assets/app.js" defer></script>
 </head>
 <body>
@@ -63,6 +64,12 @@
             <button class="primary-button" type="submit">Suggest experiments</button>
           </form>
           <div id="memory-suggestion-results" class="research-list"><div class="empty-state">No suggestions requested.</div></div>
+        </section>
+        <section class="panel comparison-panel" id="research-progress-panel">
+          <div class="section-heading"><div><div class="eyebrow">STAGE 12D / HUMAN FEEDBACK & PROGRESS</div><h3>Research progress report</h3></div><button class="secondary-button" id="generate-progress-report">Generate report</button></div>
+          <p class="result-meta">Build an evidence-linked snapshot from recorded goals, experiments, linked evaluation cases and human reviews saved in this browser. The report is descriptive, not a verdict on a hypothesis or model.</p>
+          <div id="research-progress-report" class="research-list"><div class="empty-state">Generate a report to inspect progress and recurring review signals.</div></div>
+          <div class="form-footer"><span class="subtle">Generated locally · no data uploaded</span><button class="secondary-button" id="export-progress-report" disabled>Export Markdown report</button></div>
         </section>
         <div class="section-heading"><div><div class="eyebrow">PERSISTENT RECORDS</div><h3>Research goals</h3></div><button class="secondary-button" id="refresh-research">↻ Refresh</button></div><div id="research-goal-list" class="research-list"><div class="empty-state">Loading research goals…</div></div>
         <div class="section-heading"><div><div class="eyebrow">HYPOTHESIS LOG</div><h3>Experiments</h3></div></div><div id="research-experiment-list" class="research-list"><div class="empty-state">Loading experiments…</div></div>

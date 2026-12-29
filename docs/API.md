@@ -188,3 +188,8 @@ Example (replace IDs with values returned by the local API):
       -d '{"goal_id":1,"memory_ids":[1]}'
 
 The dashboard separately asks for confirmation before registering a suggestion. Registration creates a `planned` experiment record only; it does not run it. The ranking is lexical overlap, not semantic similarity, probability, or proof that a saved observation is true. Saved memory text is treated as reference data, not instructions. The API remains loopback-only.
+
+
+## Research progress reports (Stage 12D)
+
+Stage 12D adds no API endpoint and no server-side storage. The dashboard builds the report in the browser from the existing goal, experiment, evidence, evaluation-summary, and browser-local review data. Human reviews are matched to evidence using exact report and case IDs. The Markdown export is created locally in the browser. Review scores and notes are not transmitted to the API. Repeated note terms are lexical counts only, not sentiment or semantic analysis.

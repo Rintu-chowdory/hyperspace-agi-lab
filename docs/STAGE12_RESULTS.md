@@ -100,3 +100,34 @@
 - Suggestions are template-based and may be generic; they do not use semantic embeddings or an LLM.
 - The heuristic can miss relevant memories with different wording and can surface irrelevant lexical matches.
 - User approval is required before a suggestion is registered; registered experiments remain planned until a user separately changes their status and records an outcome.
+
+
+## Stage 12D — Human feedback analysis and progress reports
+
+**Status:** Implemented; automated report tests and static checks passed.
+
+### Delivered
+
+- Added a local progress-report panel to the research dashboard.
+- Report generation combines research goal and experiment statuses, manually entered outcomes, linked evaluation evidence availability, diagnostic quality flags, and human reviews saved in the current browser.
+- Human reviews are matched to linked evidence by exact evaluation report ID and case ID. Unlinked browser reviews are not included in per-goal evidence feedback.
+- Computes descriptive mean human scores for reviews matched to evidence, counts recurring diagnostic flags across available evidence links, and counts repeated terms in linked review notes.
+- Exports the generated report as a Markdown file directly from the browser.
+- Added deterministic tests for evidence matching, score aggregation, recurring diagnostic flags, repeated note terms, and exclusion of unlinked reviews.
+
+### Interpretation and boundaries
+
+- Goal and experiment statuses/outcomes are manually entered and are not independently verified.
+- Human scores and notes remain in browser-local storage; the report is generated in the browser and is not uploaded or persisted on the API.
+- Repeated note terms are simple lexical counts, not sentiment analysis, semantic interpretation, or automatic feedback classification.
+- Scores are subjective and may be affected by case selection and review coverage.
+- Evidence flags and structural/runtime outcomes do not establish reasoning quality, hypothesis truth, or model capability.
+- The report does not modify goals, experiments, evidence, evaluation reports, or saved memories; it does not run inference or experiments.
+
+### Validation
+
+- node --check web/assets/progress-report.js and node --check web/assets/app.js passed.
+- git diff --check passed.
+- node tests/test_progress_report.js passed all 8 assertions.
+- Full Python regression suite remains unchanged and is run alongside the new JavaScript report test.
+- Live dashboard and API smoke checks are being completed before release.
