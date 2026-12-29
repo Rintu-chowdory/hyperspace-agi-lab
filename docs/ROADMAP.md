@@ -164,3 +164,19 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Add a CLI explain command for inspecting ranked matches without using the dashboard.
 - [x] Explicitly mark search responses as non-injecting; planner memory context remains limited to manually selected memory IDs.
 - [x] Add regression coverage for ranking, Unicode-aware casefolding, validation, API response shape, and no-injection behavior.
+
+
+## Stage 12 — Adaptive Research Intelligence
+
+### Stage 12A — Persistent goals and experiment tracking (implemented)
+- [x] Add private SQLite tables for research goals and linked experiment records, using the existing local database.
+- [x] Add bounded goal/experiment creation and listing APIs; validate all fields and foreign-key relationships.
+- [x] Add explicit goal and experiment status updates with optimistic concurrency checks.
+- [x] Add a local dashboard for creating goals, registering hypotheses/methods, and recording experiment outcomes/notes.
+- [x] Keep tracking metadata-only: no model inference, automatic memory selection, experiment execution, or external actions.
+- [x] Add persistence, validation, API flow, and stale-update regression tests.
+
+### Planned follow-up stages
+- [ ] Stage 12B — Evidence-linked research summaries using only explicitly selected evaluation reports and review records.
+- [ ] Stage 12C — Memory-informed experiment suggestions with visible evidence and user approval; no automatic execution.
+- [ ] Stage 12D — Human feedback analysis and progress reporting with sample counts and clear heuristic limitations.

@@ -22,9 +22,12 @@ A local-first research project exploring practical building blocks of general-pu
 5. **Research evaluation runner** — sequential, opt-in local runs with latency/resource metadata, human-review scoring fields, and transparent exact-phrase requirement checks.
 6. **Safety layer** — refuses public model endpoints and keeps model-generated content out of command execution.
 7. **Local HTTP API** — loopback-only health/status, read-only memory access, redacted evaluation history, and validated proposal-only planner requests.
-8. **Research dashboard (Stages 9–11)** — a responsive, same-origin local web console for runtime health, planner proposals, redacted evaluation metrics, memory editing/version history, and explainable search diagnostics.
+8. **Research dashboard (Stages 9–12A)** — a responsive, same-origin local web console for runtime health, planner proposals, redacted evaluation metrics, memory editing/version history, explainable search diagnostics, and persistent research-goal/experiment tracking.
 
 ## Current status
+
+**Stage 12A — Research tracker:** persistent goals and linked experiment records are now available in the local dashboard. You can register a goal, record an experiment hypothesis and method, then update its status and outcome. This is metadata-only tracking: it does not run experiments or trigger model inference. See [Stage 12 results](docs/STAGE12_RESULTS.md).
+
 
 **Stage 9 — Research Dashboard:** the first local dashboard implementation is now included. It provides:
 
@@ -44,7 +47,7 @@ Start the combined dashboard and API with:
 Then open **http://127.0.0.1:8766/** on the Kali machine. The dashboard uses the same local API origin; do not expose this service through a public tunnel, reverse proxy, or port forwarding. Planner submissions invoke local inference and can be slow on CPU-only hardware. The dashboard does not trigger inference until you submit a goal.
 
 
-The inference, memory, planning, evaluation, and loopback API foundations are implemented. Stage 5 completed three sequential live evaluation cases (three structurally valid plans, zero runtime failures). Stage 6's exact-phrase checks are diagnostic heuristics, not semantic validation; its live smoke test matched 0/4 required phrases. Stage 7's compact planner protocol and alternative-model benchmark remain inconclusive on this CPU-limited machine; no live planner-quality improvement is claimed. Stage 8 added and hardened the local API. Stage 9 adds the first dashboard implementation. See the stage-specific reports in `docs/` for evidence and limitations.
+The inference, memory, planning, evaluation, and loopback API foundations are implemented. Stage 5 completed three sequential live evaluation cases (three structurally valid plans, zero runtime failures). Stage 6's exact-phrase checks are diagnostic heuristics, not semantic validation; its live smoke test matched 0/4 required phrases. Stage 7's compact planner protocol and alternative-model benchmark remain inconclusive on this CPU-limited machine; no live planner-quality improvement is claimed. Stage 8 added and hardened the local API. Stage 9 adds the first dashboard implementation. Stage 11 adds versioned memory and explainable retrieval. Stage 12A adds persistent research goals and experiment records. See the stage-specific reports in `docs/` for evidence and limitations.
 
 ## Run the offline tests
 
@@ -114,7 +117,7 @@ Stage 8C hardens the local API with structured JSON errors, strict request valid
 
 ## Dashboard roadmap
 
-The dashboard feature set is being developed in stages. The current local release includes the overview, proposal-only planner, evaluation history and comparisons, browser-local human review history, memory editing/version restore, and explainable lexical memory search. The local dashboard and API remain loopback-only. Any hosted frontend must keep private memory and local inference endpoints off the public internet.
+The dashboard feature set is being developed in stages. The current local release includes the overview, proposal-only planner, evaluation history and comparisons, browser-local human review history, memory editing/version restore, explainable lexical memory search, and persistent research-goal/experiment tracking. The local dashboard and API remain loopback-only. Any hosted frontend must keep private memory and local inference endpoints off the public internet.
 
 ## Public website and deployment boundary
 

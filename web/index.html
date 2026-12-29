@@ -17,6 +17,7 @@
       <nav aria-label="Main navigation">
         <a class="nav-link active" href="#overview" data-view="overview"><span>◫</span> Overview</a>
         <a class="nav-link" href="#planner" data-view="planner"><span>⌘</span> Planner</a>
+        <a class="nav-link" href="#research" data-view="research"><span>◎</span> Research tracker</a>
         <a class="nav-link" href="#evaluations" data-view="evaluations"><span>▤</span> Evaluations</a>
         <a class="nav-link" href="#memories" data-view="memories"><span>◈</span> Memory store</a>
       </nav>
@@ -45,6 +46,16 @@
         <div class="memory-select"><div><strong>Explicit memory context</strong><small>Only selected memories are sent with this request.</small></div><div id="planner-memory-options" class="memory-options">Loading saved memories…</div></div>
         <div class="form-footer"><span class="subtle">Local Ollama inference may take a while on CPU.</span><button class="primary-button" id="plan-submit" type="submit">Generate proposal <span>↗</span></button></div></form>
         <div id="plan-result" class="panel result-panel" hidden></div>
+      </section>
+      <section class="view" id="view-research">
+        <div class="page-intro"><div class="eyebrow">STAGE 12A / PERSISTENT RESEARCH TRACKING</div><h2>Research goals & experiments</h2><p>Record what you want to learn, the hypothesis being tested and the observed outcome. Records are saved locally; creating an experiment does not run it.</p></div>
+        <div class="research-grid">
+          <form id="research-goal-form" class="panel planner-form"><h3>Create research goal</h3><label for="research-goal-title">Goal title</label><input id="research-goal-title" maxlength="160" required placeholder="Improve planner reliability"><label for="research-goal-description">Description</label><textarea id="research-goal-description" maxlength="4000" placeholder="What should be learned or improved?"></textarea><button class="primary-button" type="submit">Save research goal</button></form>
+          <form id="research-experiment-form" class="panel planner-form"><h3>Register an experiment</h3><label for="research-experiment-goal">Linked research goal</label><select id="research-experiment-goal" required><option value="">Load a goal first</option></select><label for="research-experiment-title">Experiment title</label><input id="research-experiment-title" maxlength="160" required placeholder="Compare compact prompt variants"><label for="research-experiment-hypothesis">Hypothesis</label><textarea id="research-experiment-hypothesis" maxlength="4000" required placeholder="A shorter prompt may reduce malformed outputs."></textarea><label for="research-experiment-method">Method</label><textarea id="research-experiment-method" maxlength="4000" placeholder="Describe a bounded, reviewable test."></textarea><button class="primary-button" type="submit">Register experiment</button></form>
+        </div>
+        <div class="section-heading"><div><div class="eyebrow">PERSISTENT RECORDS</div><h3>Research goals</h3></div><button class="secondary-button" id="refresh-research">↻ Refresh</button></div><div id="research-goal-list" class="research-list"><div class="empty-state">Loading research goals…</div></div>
+        <div class="section-heading"><div><div class="eyebrow">HYPOTHESIS LOG</div><h3>Experiments</h3></div></div><div id="research-experiment-list" class="research-list"><div class="empty-state">Loading experiments…</div></div>
+        <p class="review-note">Stage 12A is record-keeping only. No model inference, automatic memory retrieval, experiment execution or external network activity is triggered by these forms.</p>
       </section>
       <section class="view" id="view-evaluations">
         <div class="page-intro"><div class="eyebrow">EXPERIMENT TRACKING</div><h2>Evaluation history</h2><p>Inspect redacted run summaries, timing and requirement-check signals. These are not semantic quality scores.</p></div>

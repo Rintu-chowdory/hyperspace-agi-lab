@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from .client import DEFAULT_MODEL, OllamaClient, OllamaError
 from .memory import MemoryErrorBase, MemoryStore
 from .planner import Planner, PlanningError
+from .research import ResearchConflict, ResearchError, ResearchStore
 
 MAX_REQUEST_BYTES = 16 * 1024
 MAX_SEARCH_CHARS = 120
@@ -59,8 +60,10 @@ def make_handler(
     planner_factory: Callable[[float], Planner] | None = None,
     evaluation_dir: str | Path | None = None,
     web_dir: str | Path | None = None,
+    research_store: ResearchStore | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     store = memory_store or MemoryStore()
+    research = research_store or ResearchStore(store.db_path)
 
     def default_planner_factory(timeout: float) -> Planner:
         return Planner(OllamaClient(timeout_seconds=timeout))
@@ -267,6 +270,36 @@ def make_handler(
                     return
                 self._send(200, {"items": [entry.to_dict() for entry in entries], "count": len(entries), "limit": limit, "offset": offset})
                 return
+            if parsed.path == "/api/research/goals":
+                params = parse_qs(parsed.query, keep_blank_values=True)
+                try:
+                    if set(params) - {"limit", "offset"} or any(len(v) != 1 for v in params.values()):
+                        raise ValueError("Only limit and offset query parameters are supported.")
+                    limit = int(params.get("limit", ["50"])[0])
+                    offset = int(params.get("offset", ["0"])[0])
+                    items = research.list_goals(limit, offset)
+                except ValueError as exc:
+                    self._error(400, "invalid_query", str(exc))
+                    return
+                self._send(200, {"items": items, "count": len(items), "limit": limit, "offset": offset})
+                return
+            if parsed.path == "/api/research/experiments":
+                params = parse_qs(parsed.query, keep_blank_values=True)
+                try:
+                    if set(params) - {"goal_id", "limit", "offset"} or any(len(v) != 1 for v in params.values()):
+                        raise ValueError("Only goal_id, limit, and offset query parameters are supported.")
+                    goal_id = int(params["goal_id"][0]) if "goal_id" in params else None
+                    if goal_id is not None and research.get_goal(goal_id) is None:
+                        self._error(404, "goal_not_found", "Research goal not found.")
+                        return
+                    limit = int(params.get("limit", ["50"])[0])
+                    offset = int(params.get("offset", ["0"])[0])
+                    items = research.list_experiments(goal_id, limit, offset)
+                except ValueError as exc:
+                    self._error(400, "invalid_query", str(exc))
+                    return
+                self._send(200, {"items": items, "count": len(items), "limit": limit, "offset": offset})
+                return
             if parsed.path == "/api/evaluations":
                 params = parse_qs(parsed.query, keep_blank_values=True)
                 try:
@@ -368,6 +401,35 @@ def make_handler(
                 self._send(200, entry.to_dict())
                 return
 
+            path = urlsplit(self.path).path
+            if path == "/api/research/goals":
+                try:
+                    payload = self._read_body()
+                    if set(payload) - {"title", "description"}:
+                        raise APIRequestError("Only title and description are supported.")
+                    item = research.create_goal(payload.get("title"), payload.get("description", ""))
+                except (APIRequestError, ValueError) as exc:
+                    self._error(400, "invalid_request", str(exc))
+                    return
+                self._send(201, item)
+                return
+            if path == "/api/research/experiments":
+                try:
+                    payload = self._read_body()
+                    if set(payload) - {"goal_id", "title", "hypothesis", "method", "notes"}:
+                        raise APIRequestError("Unknown experiment fields are not allowed.")
+                    item = research.create_experiment(
+                        payload.get("goal_id"), payload.get("title"), payload.get("hypothesis"),
+                        payload.get("method", ""), payload.get("notes", ""),
+                    )
+                except ResearchError as exc:
+                    self._error(404, "goal_not_found", str(exc))
+                    return
+                except (APIRequestError, ValueError, TypeError) as exc:
+                    self._error(400, "invalid_request", str(exc))
+                    return
+                self._send(201, item)
+                return
             if urlsplit(self.path).path != "/api/plans":
                 self._error(404, "not_found", "Route not found.")
                 return
@@ -425,7 +487,47 @@ def make_handler(
             self._send(200, plan.to_dict())
 
         def do_PUT(self) -> None:  # noqa: N802 - stdlib handler contract
-            match = re.fullmatch(r"/api/memories/([0-9]+)", urlsplit(self.path).path)
+            path = urlsplit(self.path).path
+            goal_match = re.fullmatch(r"/api/research/goals/([0-9]+)/status", path)
+            if goal_match:
+                try:
+                    payload = self._read_body()
+                    if set(payload) != {"status", "expected_updated_at"}:
+                        raise APIRequestError("status and expected_updated_at are required.")
+                    item = research.update_goal_status(int(goal_match.group(1)), payload["status"], payload["expected_updated_at"])
+                except ResearchConflict as exc:
+                    self._error(409, "research_conflict", str(exc))
+                    return
+                except ResearchError as exc:
+                    self._error(404, "goal_not_found", str(exc))
+                    return
+                except (APIRequestError, ValueError, TypeError) as exc:
+                    self._error(400, "invalid_request", str(exc))
+                    return
+                self._send(200, item)
+                return
+            experiment_match = re.fullmatch(r"/api/research/experiments/([0-9]+)/status", path)
+            if experiment_match:
+                try:
+                    payload = self._read_body()
+                    if set(payload) != {"status", "outcome", "notes", "expected_updated_at"}:
+                        raise APIRequestError("status, outcome, notes, and expected_updated_at are required.")
+                    item = research.update_experiment_status(
+                        int(experiment_match.group(1)), payload["status"], payload["outcome"],
+                        payload["notes"], payload["expected_updated_at"],
+                    )
+                except ResearchConflict as exc:
+                    self._error(409, "research_conflict", str(exc))
+                    return
+                except ResearchError as exc:
+                    self._error(404, "experiment_not_found", str(exc))
+                    return
+                except (APIRequestError, ValueError, TypeError, KeyError) as exc:
+                    self._error(400, "invalid_request", str(exc))
+                    return
+                self._send(200, item)
+                return
+            match = re.fullmatch(r"/api/memories/([0-9]+)", path)
             if not match:
                 self._method_not_allowed()
                 return

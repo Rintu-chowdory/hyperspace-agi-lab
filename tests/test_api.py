@@ -214,6 +214,49 @@ class APITests(unittest.TestCase):
                 self.assertEqual(caught.exception.code, 400)
                 caught.exception.close()
 
+    def test_research_goal_and_experiment_api_flow(self):
+        status, goal = self.post_json("/api/research/goals", {
+            "title": "Improve planner reliability", "description": "Track offline evidence."
+        })
+        self.assertEqual(status, 201)
+        self.assertEqual(goal["status"], "active")
+        _, goals = self.get_json("/api/research/goals")
+        self.assertEqual(goals["items"][0]["id"], goal["id"])
+        status, experiment = self.post_json("/api/research/experiments", {
+            "goal_id": goal["id"], "title": "Fixture regression", "hypothesis": "Tests catch parser regressions.",
+            "method": "Run offline tests."
+        })
+        self.assertEqual(status, 201)
+        self.assertEqual(experiment["status"], "planned")
+        _, experiments = self.get_json(f"/api/research/experiments?goal_id={goal['id']}")
+        self.assertEqual(experiments["count"], 1)
+        status, _, updated = self.request("PUT", f"/api/research/experiments/{experiment['id']}/status",
+            json.dumps({"status": "completed", "outcome": "All checks passed.", "notes": "Reviewed.",
+                        "expected_updated_at": experiment["updated_at"]}).encode(),
+            {"Content-Type": "application/json"})
+        self.assertEqual(status, 200)
+        self.assertEqual(updated["outcome"], "All checks passed.")
+
+    def test_research_api_rejects_unknown_fields_missing_goal_and_stale_updates(self):
+        status, _, body = self.request("POST", "/api/research/goals",
+            json.dumps({"title": "Valid", "unexpected": True}).encode(),
+            {"Content-Type": "application/json"})
+        self.assertEqual(status, 400)
+        status, _, body = self.request("POST", "/api/research/experiments",
+            json.dumps({"goal_id": 9999, "title": "Orphan", "hypothesis": "No parent."}).encode(),
+            {"Content-Type": "application/json"})
+        self.assertEqual(status, 404)
+        _, goal = self.post_json("/api/research/goals", {"title": "Concurrency"})
+        status, _, updated = self.request("PUT", f"/api/research/goals/{goal['id']}/status",
+            json.dumps({"status": "paused", "expected_updated_at": goal["updated_at"]}).encode(),
+            {"Content-Type": "application/json"})
+        self.assertEqual(status, 200)
+        status, _, body = self.request("PUT", f"/api/research/goals/{goal['id']}/status",
+            json.dumps({"status": "completed", "expected_updated_at": goal["updated_at"]}).encode(),
+            {"Content-Type": "application/json"})
+        self.assertEqual(status, 409)
+        self.assertEqual(body["error"]["code"], "research_conflict")
+
     def test_non_json_content_type_is_rejected(self):
         with self.assertRaises(HTTPError) as caught:
             self.post_json("/api/plans", {"goal": "A goal"}, "text/plain")

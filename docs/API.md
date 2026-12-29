@@ -124,3 +124,33 @@ Example:
     curl 'http://127.0.0.1:8766/api/memories/search?q=local-first&limit=20'
 
 The response contains the memory entry, relevance_score, score_components, matched_fields, matched_terms, query_terms, content_coverage, and tag_coverage. Ranking version is lexical_heuristic_v1. Scoring adds 100 points for an exact case-folded query phrase in content, up to 50 points for content-token coverage, and up to 30 points for tag-token coverage. Ties are ordered by descending memory ID. These heuristic points are not probabilities or semantic similarity. The response includes memory_injection=false; this endpoint is read-only and does not change planner behavior. Planner context remains restricted to memory IDs explicitly selected by the user.
+
+
+## Research tracking (Stage 12A)
+
+Research goals and experiment metadata are stored in the same private SQLite database as local memories. The endpoints are available only through the existing loopback-only API.
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | /api/research/goals?limit=&offset= | List research goals |
+| POST | /api/research/goals | Create a goal with title and optional description |
+| PUT | /api/research/goals/{id}/status | Update a goal status with an optimistic concurrency token |
+| GET | /api/research/experiments?goal_id=&limit=&offset= | List experiments, optionally filtered by goal |
+| POST | /api/research/experiments | Register an experiment linked to an existing goal |
+| PUT | /api/research/experiments/{id}/status | Update status, outcome, and notes with an optimistic concurrency token |
+
+Goal statuses: `active`, `paused`, `completed`, `archived`. Experiment statuses: `planned`, `running`, `completed`, `cancelled`. Titles, descriptions, hypotheses, methods, and notes have explicit length bounds. Unknown JSON fields and duplicate query parameters are rejected. Stale updates return HTTP 409.
+
+Example goal:
+
+    curl -X POST http://127.0.0.1:8766/api/research/goals \
+      -H 'Content-Type: application/json' \
+      -d '{"title":"Improve planner reliability","description":"Track repeatable local tests."}'
+
+Example experiment:
+
+    curl -X POST http://127.0.0.1:8766/api/research/experiments \
+      -H 'Content-Type: application/json' \
+      -d '{"goal_id":1,"title":"Baseline fixture run","hypothesis":"The fixture suite detects parser regressions.","method":"Run the offline test suite."}'
+
+Creating or updating these records does not execute experiments, call a model, select or inject memories, access external services, or modify evaluation reports. This API remains unauthenticated and must not be exposed outside loopback.
