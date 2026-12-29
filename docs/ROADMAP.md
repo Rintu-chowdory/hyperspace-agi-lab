@@ -60,4 +60,6 @@
 - [x] Record exact-phrase presence checks separately from structural validity.
 - [x] Label phrase checks as heuristic evidence, not semantic validation or human scoring.
 - [x] Add regression tests for requirement propagation and missing-phrase reporting.
-- [ ] Run the three live cases again and review output quality; human rubric scoring remains separate.
+- [x] Run a live dashboard smoke test and record the result and limitations (`docs/STAGE6_RESULTS.md`).
+- [ ] Complete all three live cases; the full run did not complete on this CPU-only machine.
+- [ ] Improve small-model output quality and obtain human rubric scores.
