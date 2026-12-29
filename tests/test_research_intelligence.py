@@ -88,3 +88,53 @@ class ResearchIntelligenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class AdaptiveImprovementTests(unittest.TestCase):
+    def test_compares_only_exact_configuration_and_matching_case_ids(self):
+        from hyperspace_lab.research_intelligence import analyze_adaptive_improvement
+        base = {"evaluation_type":"local_planner_sequential", "model":"qwen2.5:0.5b", "max_tokens":96, "timeout_seconds":120.0}
+        reports = [
+            {**base, "id":"old", "created_at":"2026-01-01", "cases":[
+                {"case_id":"a", "status":"failed", "requirement_check":"needs_human_review", "quality_flags":["timeout"], "human_score":4, "case_definition_fingerprint":"same", "memory_ids":[1]},
+                {"case_id":"b", "status":"valid_plan", "requirement_check":"all_phrases_present", "quality_flags":[], "case_definition_fingerprint":"same", "memory_ids":[1]}]},
+            {**base, "id":"new", "created_at":"2026-01-02", "cases":[
+                {"case_id":"a", "status":"valid_plan", "requirement_check":"all_phrases_present", "quality_flags":[], "human_score":7, "case_definition_fingerprint":"same", "memory_ids":[1]},
+                {"case_id":"c", "status":"failed", "requirement_check":"needs_human_review", "quality_flags":["timeout"], "case_definition_fingerprint":"same", "memory_ids":[1]}]},
+            {**base, "id":"other-model", "created_at":"2026-01-03", "model":"llama3.2:latest", "cases":[
+                {"case_id":"a", "status":"failed"}]},
+        ]
+        result = analyze_adaptive_improvement(reports)
+        self.assertEqual(result["sample"]["compatible_report_pairs"], 1)
+        self.assertEqual(result["sample"]["comparable_case_pairs"], 1)
+        pair = result["comparisons"][0]
+        self.assertEqual(pair["structural_status"], {"improved":1,"regressed":0,"unchanged":0})
+        self.assertEqual(pair["exact_phrase_check"]["improved"], 1)
+        self.assertEqual(pair["human_review"]["mean_score_delta"], 3.0)
+        self.assertEqual(pair["sample"]["previous_only_cases"], 1)
+        self.assertEqual(pair["sample"]["current_only_cases"], 1)
+        self.assertEqual(pair["sample"]["same_id_but_incompatible_definition_or_memory_context"], 0)
+        self.assertEqual(pair["evidence_refs"], ["old", "new"])
+
+    def test_does_not_compare_different_token_or_timeout_settings(self):
+        from hyperspace_lab.research_intelligence import analyze_adaptive_improvement
+        base = {"evaluation_type":"local_planner_sequential", "model":"qwen", "timeout_seconds":120.0,
+                "cases":[{"case_id":"same", "status":"failed"}]}
+        result = analyze_adaptive_improvement([
+            {**base,"id":"a","created_at":"1","max_tokens":96},
+            {**base,"id":"b","created_at":"2","max_tokens":128},
+            {**base,"id":"c","created_at":"3","max_tokens":96,"timeout_seconds":90.0},
+        ])
+        self.assertEqual(result["comparisons"], [])
+        self.assertEqual(result["sample"]["compatible_report_pairs"], 0)
+
+    def test_empty_and_unscored_samples_are_safe(self):
+        from hyperspace_lab.research_intelligence import analyze_adaptive_improvement
+        result = analyze_adaptive_improvement([])
+        self.assertEqual(result["sample"]["comparison_count"], 0)
+        base = {"evaluation_type":"x", "model":"m", "max_tokens":1, "timeout_seconds":1}
+        result = analyze_adaptive_improvement([
+            {**base,"id":"a","created_at":"1","cases":[{"case_id":"x","status":"failed","human_score":None}]},
+            {**base,"id":"b","created_at":"2","cases":[{"case_id":"x","status":"failed","human_score":None}]},
+        ])
+        self.assertIsNone(result["comparisons"][0]["human_review"]["mean_score_delta"])
+        self.assertEqual(result["comparisons"][0]["sample"]["human_scored_pairs"], 0)

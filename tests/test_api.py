@@ -119,6 +119,24 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(body["error"]["code"], "invalid_query")
 
+    def test_research_improvement_endpoint_compares_only_matching_config_and_case_ids(self):
+        base = {"schema_version":1,"evaluation_type":"local_planner_sequential","model":"qwen2.5:0.5b","max_tokens":96,"timeout_seconds":120.0,"execution_performed":False,"summary":{"total_cases":1,"valid_plans":0,"failed_cases":1,"human_scored_cases":0}}
+        old = {**base,"created_at":"2026-01-01T00:00:00+00:00","results":[{"case_id":"same","status":"failed","human_review":{"scored":True,"score_0_to_10":4},"goal":"same goal","expected_properties":["one"],"metrics":{"wall_duration_ns":1000000,"memory_ids":[1]},"quality_diagnostics":{"flags":["timeout"]}}]}
+        new = {**base,"created_at":"2026-01-02T00:00:00+00:00","results":[{"case_id":"same","status":"valid_plan","human_review":{"scored":True,"score_0_to_10":7},"goal":"same goal","expected_properties":["one"],"requirement_check":{"status":"all_phrases_present"},"metrics":{"wall_duration_ns":900000,"memory_ids":[1]},"quality_diagnostics":{"flags":[]}}]}
+        (self.reports / "evaluation_20260101T000000Z.json").write_text(json.dumps(old), encoding="utf-8")
+        (self.reports / "evaluation_20260102T000000Z.json").write_text(json.dumps(new), encoding="utf-8")
+        status, result = self.get_json("/api/research/improvement")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["method"], "exact_configuration_paired_case_comparison_v1")
+        self.assertEqual(result["sample"]["comparable_case_pairs"], 1)
+        pair = result["comparisons"][0]
+        self.assertEqual(pair["structural_status"]["improved"], 1)
+        self.assertEqual(pair["human_review"]["mean_score_delta"], 3.0)
+        self.assertEqual(pair["evidence_refs"], ["evaluation_20260101T000000Z", "evaluation_20260102T000000Z"])
+        status, _, body = self.request("GET", "/api/research/improvement?limit=1")
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "invalid_query")
+
     def test_research_insights_endpoint_is_read_only_and_validates_query(self):
         status, _, goal = self.request("POST", "/api/research/goals",
             json.dumps({"title": "Insight API goal"}).encode(), {"Content-Type": "application/json"})

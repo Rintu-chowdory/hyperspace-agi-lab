@@ -65,3 +65,35 @@ Scores are transparent rule weights, not probabilities, confidence, utility, or 
 - Repeated diagnostic flags are structural/runtime observations, not proof of a shared cause or reasoning weakness.
 - User-entered status and outcome fields are not independently verified.
 - Analysis remains behind the existing loopback-only API; no public dashboard or external endpoint was added.
+
+
+## Stage 13C — Adaptive improvement tracking
+
+**Status:** Implemented; full regression suite and live API checks passed.
+
+### Delivered
+
+- Added `analyze_adaptive_improvement(...)` and `GET /api/research/improvement`.
+- Reads at most the latest 100 safe, redacted local evaluation summaries; no raw prompts, goals, plan text, model output, or error details are returned.
+- Pairs adjacent reports only when evaluation type, exact model identifier, max token limit, and timeout match. Within each pair, exact matching case IDs must also share an identical private case-definition fingerprint (goal plus expected properties) and identical explicit memory-ID context; raw case text is never returned. Same-ID cases excluded because their definition or memory context changed are counted separately.
+- Shows prior/current report IDs and timestamps, configuration, report/case sample sizes, unmatched cases, structural status transitions, exact-phrase check transitions, report-embedded human score changes when both scores exist, diagnostic flag additions/removals, and wall-duration deltas.
+- Dashboard renders comparison summaries and expandable per-case details. Refresh is an explicit read-only action.
+- Adds regression tests for exact comparability, case matching, transitions, score deltas, and empty/unscored data.
+
+### Interpretation and safety
+
+- Failed-to-valid transitions describe parser/runtime structure only, not reasoning quality or intelligence.
+- Exact-phrase presence is not semantic validation or proof that a requirement was understood.
+- Human scores are subjective and included only when both reports embed a valid score for the same case. Browser-local annotations remain excluded.
+- Diagnostic flag changes are descriptive; disappearance does not prove a problem was fixed and recurrence does not establish cause.
+- Different model/configuration runs and nonmatching case IDs are never compared. Missing samples are not imputed.
+- The endpoint is read-only: no model calls, memory selection, experiment registration, execution, or record modification.
+- The private API remains loopback-only; no public Vercel deployment is needed for this dashboard change.
+
+### Validation
+
+- Full Python regression suite: **108/108 tests passed**.
+- `node --check web/assets/app.js`, Python bytecode compilation, and `git diff --check` passed.
+- Live loopback API health returned HTTP 200; `/api/research/improvement` returned the expected method/schema and rejected query parameters with HTTP 400.
+- Current local history smoke check inspected 13 reports and found 5 compatible adjacent report pairs with 5 paired case observations. These are existing recorded reports; no sample data was inserted and no inference was run.
+- Dashboard JavaScript was served successfully by the local API.

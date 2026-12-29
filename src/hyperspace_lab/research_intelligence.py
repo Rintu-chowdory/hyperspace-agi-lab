@@ -200,3 +200,109 @@ def recommend_research_priorities(goals: list[dict[str, Any]], experiments: list
             "No recommendation is registered or executed automatically; the user must review and separately approve any change.",
         ],
     }
+
+
+def analyze_adaptive_improvement(reports: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compare repeated cases only within identical recorded evaluation configurations."""
+    from collections import defaultdict
+    grouped: dict[tuple[object, ...], list[dict[str, Any]]] = defaultdict(list)
+    skipped = 0
+    for report in reports:
+        if not isinstance(report, dict) or not isinstance(report.get("cases"), list):
+            skipped += 1
+            continue
+        signature = (report.get("evaluation_type"), report.get("model"),
+                     report.get("max_tokens"), report.get("timeout_seconds"))
+        if not all(value is not None for value in signature):
+            skipped += 1
+            continue
+        grouped[signature].append(report)
+
+    comparisons: list[dict[str, Any]] = []
+    recurring: Counter[str] = Counter()
+    total_pairs = 0
+    total_case_pairs = 0
+    for signature, items in grouped.items():
+        items.sort(key=lambda item: (str(item.get("created_at") or ""), str(item.get("id") or "")))
+        for previous, current in zip(items, items[1:]):
+            old = {case.get("case_id"): case for case in previous["cases"] if isinstance(case, dict) and isinstance(case.get("case_id"), str)}
+            new = {case.get("case_id"): case for case in current["cases"] if isinstance(case, dict) and isinstance(case.get("case_id"), str)}
+            same_ids = set(old) & set(new)
+            common = sorted(case_id for case_id in same_ids
+                            if old[case_id].get("case_definition_fingerprint") == new[case_id].get("case_definition_fingerprint")
+                            and old[case_id].get("memory_ids", []) == new[case_id].get("memory_ids", []))
+            incompatible_same_id_count = len(same_ids) - len(common)
+            if not common:
+                continue
+            total_pairs += 1
+            status_improved = status_regressed = status_unchanged = 0
+            check_improved = check_regressed = check_unchanged = 0
+            scored_pairs = score_improved = score_regressed = score_unchanged = 0
+            flag_removed = flag_added = 0
+            duration_deltas = []
+            case_rows = []
+            for case_id in common:
+                a, b = old[case_id], new[case_id]
+                before, after = a.get("status"), b.get("status")
+                if before in {"valid_plan", "failed"} and after in {"valid_plan", "failed"}:
+                    if before == after: status_unchanged += 1
+                    elif before == "failed": status_improved += 1
+                    else: status_regressed += 1
+                ca, cb = a.get("requirement_check"), b.get("requirement_check")
+                if ca in {"all_phrases_present", "needs_human_review"} and cb in {"all_phrases_present", "needs_human_review"}:
+                    if ca == cb: check_unchanged += 1
+                    elif ca == "needs_human_review": check_improved += 1
+                    else: check_regressed += 1
+                sa, sb = a.get("human_score"), b.get("human_score")
+                if isinstance(sa, (int, float)) and not isinstance(sa, bool) and isinstance(sb, (int, float)) and not isinstance(sb, bool) and 0 <= sa <= 10 and 0 <= sb <= 10:
+                    scored_pairs += 1
+                    if sb > sa: score_improved += 1
+                    elif sb < sa: score_regressed += 1
+                    else: score_unchanged += 1
+                fa, fb = set(x for x in a.get("quality_flags", []) if isinstance(x, str)), set(x for x in b.get("quality_flags", []) if isinstance(x, str))
+                flag_removed += len(fa - fb); flag_added += len(fb - fa)
+                if isinstance(a.get("duration_ms"), (int, float)) and isinstance(b.get("duration_ms"), (int, float)):
+                    duration_deltas.append(round(b["duration_ms"] - a["duration_ms"], 2))
+                case_rows.append({"case_id": case_id, "before_status": before, "after_status": after,
+                                  "before_requirement_check": ca, "after_requirement_check": cb,
+                                  "before_human_score": sa if isinstance(sa, (int, float)) and not isinstance(sa, bool) else None,
+                                  "after_human_score": sb if isinstance(sb, (int, float)) and not isinstance(sb, bool) else None,
+                                  "flags_removed": sorted(fa - fb), "flags_added": sorted(fb - fa)})
+            total_case_pairs += len(common)
+            recurring.update(flag for case in current["cases"] if isinstance(case, dict) for flag in case.get("quality_flags", []) if isinstance(flag, str))
+            comparisons.append({
+                "configuration": {"evaluation_type": signature[0], "model": signature[1], "max_tokens": signature[2], "timeout_seconds": signature[3]},
+                "previous_report": {"id": previous.get("id"), "created_at": previous.get("created_at")},
+                "current_report": {"id": current.get("id"), "created_at": current.get("created_at")},
+                "sample": {"previous_case_count": len(old), "current_case_count": len(new), "comparable_case_pairs": len(common),
+                           "previous_only_cases": len(set(old) - set(new)), "current_only_cases": len(set(new) - set(old)),
+                           "same_id_but_incompatible_definition_or_memory_context": incompatible_same_id_count,
+                           "human_scored_pairs": scored_pairs, "duration_pairs": len(duration_deltas)},
+                "structural_status": {"improved": status_improved, "regressed": status_regressed, "unchanged": status_unchanged},
+                "exact_phrase_check": {"improved": check_improved, "regressed": check_regressed, "unchanged": check_unchanged,
+                                       "method": "exact_phrase_presence_only_not_semantic_validation"},
+                "human_review": {"improved": score_improved, "regressed": score_regressed, "unchanged": score_unchanged,
+                                 "mean_score_delta": round(sum((case["after_human_score"] - case["before_human_score"]) for case in case_rows if case["before_human_score"] is not None and case["after_human_score"] is not None) / scored_pairs, 2) if scored_pairs else None},
+                "diagnostic_flags": {"removed_count": flag_removed, "added_count": flag_added},
+                "mean_duration_delta_ms": round(sum(duration_deltas) / len(duration_deltas), 2) if duration_deltas else None,
+                "cases": case_rows,
+                "evidence_refs": [previous.get("id"), current.get("id")],
+            })
+    comparisons.sort(key=lambda item: (str(item["current_report"].get("created_at") or ""), str(item["current_report"].get("id") or "")), reverse=True)
+    return {
+        "method": "exact_configuration_paired_case_comparison_v1",
+        "sample": {"reports_received": len(reports), "reports_skipped_missing_configuration": skipped,
+                   "compatible_report_pairs": total_pairs, "comparable_case_pairs": total_case_pairs,
+                   "comparison_count": len(comparisons)},
+        "comparisons": comparisons[:50],
+        "recurring_diagnostic_flags": [{"flag": flag, "case_observation_count": count} for flag, count in recurring.most_common(10) if count >= 2],
+        "comparability_rule": "Only adjacent reports with identical evaluation_type, model, max_tokens, and timeout_seconds are paired; within those, exact case IDs must also have identical private case-definition fingerprints and identical explicit memory-ID context.",
+        "limitations": [
+            "A failed-to-valid transition is a structural parser/runtime improvement only; it is not proof of better reasoning.",
+            "Exact-phrase presence is not semantic validation or evidence that a requirement was understood.",
+            "Human scores are subjective and compared only when both reports embed a valid score for the same case; browser-local reviews are excluded.",
+            "Diagnostic flag changes are counts, not causal explanations. Flag absence does not prove a problem was fixed.",
+            "Different model/configuration runs, changed case definitions, or changed explicit memory-ID contexts are never compared. Missing or unmatched cases are shown, not imputed.",
+            "Comparisons are descriptive and read-only; no model calls, experiment execution, or record changes occur.",
+        ],
+    }

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import math
 import mimetypes
 import re
@@ -15,7 +16,7 @@ from .memory import MemoryErrorBase, MemoryStore
 from .planner import Planner, PlanningError
 from .research import ResearchConflict, ResearchError, ResearchStore
 from .suggestions import suggest_experiments
-from .research_intelligence import analyze_research_history, recommend_research_priorities
+from .research_intelligence import analyze_research_history, recommend_research_priorities, analyze_adaptive_improvement
 
 MAX_REQUEST_BYTES = 16 * 1024
 MAX_SEARCH_CHARS = 120
@@ -147,6 +148,10 @@ def make_handler(
                 if not isinstance(case_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", case_id):
                     case_id = "unknown"
                 duration_ns = metrics.get("wall_duration_ns", 0)
+                case_definition = {"goal": item.get("goal"), "expected_properties": item.get("expected_properties", [])}
+                definition_fingerprint = hashlib.sha256(json.dumps(case_definition, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+                raw_memory_ids = metrics.get("memory_ids", [])
+                safe_memory_ids = sorted(set(x for x in raw_memory_ids if isinstance(x, int) and not isinstance(x, bool) and x > 0)) if isinstance(raw_memory_ids, list) else []
                 safe_cases.append({
                     "case_id": case_id,
                     "status": item.get("status") if item.get("status") in ("valid_plan", "failed") else "unknown",
@@ -154,12 +159,17 @@ def make_handler(
                     "requirement_check": check.get("status") if check.get("status") in ("all_phrases_present", "needs_human_review") else "unavailable",
                     "quality_flags": [flag for flag in diagnostics.get("flags", []) if isinstance(flag, str)][:20] if isinstance(diagnostics.get("flags", []), list) else [],
                     "human_scored": review.get("scored") is True,
+                    "human_score": review.get("score_0_to_10") if isinstance(review.get("score_0_to_10"), (int, float)) and not isinstance(review.get("score_0_to_10"), bool) and 0 <= review.get("score_0_to_10") <= 10 else None,
+                    "case_definition_fingerprint": definition_fingerprint,
+                    "memory_ids": safe_memory_ids,
                 })
             return {
                 "id": report_id,
                 "created_at": payload.get("created_at") if isinstance(payload.get("created_at"), str) else None,
                 "evaluation_type": payload.get("evaluation_type") if isinstance(payload.get("evaluation_type"), str) else "unknown",
                 "model": payload.get("model") if isinstance(payload.get("model"), str) else "unknown",
+                "max_tokens": payload.get("max_tokens") if isinstance(payload.get("max_tokens"), int) and not isinstance(payload.get("max_tokens"), bool) else None,
+                "timeout_seconds": payload.get("timeout_seconds") if isinstance(payload.get("timeout_seconds"), (int, float)) and not isinstance(payload.get("timeout_seconds"), bool) else None,
                 "summary": {
                     "total_cases": summary.get("total_cases", len(safe_cases)),
                     "valid_plans": summary.get("valid_plans", 0),
@@ -297,6 +307,25 @@ def make_handler(
                     result = recommend_research_priorities(goals, experiments, evidence)
                 except ValueError as exc:
                     self._error(400, "invalid_query", str(exc))
+                    return
+                self._send(200, result)
+                return
+            if parsed.path == "/api/research/improvement":
+                params = parse_qs(parsed.query, keep_blank_values=True)
+                if params or parsed.query:
+                    self._error(400, "invalid_query", "The research improvement endpoint does not accept query parameters.")
+                    return
+                reports = []
+                try:
+                    if not reports_dir.is_symlink() and reports_dir.is_dir():
+                        ids = sorted((path.stem for path in reports_dir.glob("evaluation_*.json") if EVALUATION_ID_PATTERN.fullmatch(path.stem)), reverse=True)[:100]
+                        for report_id in ids:
+                            report = self._evaluation_summary(report_id)
+                            if report is not None:
+                                reports.append(report)
+                    result = analyze_adaptive_improvement(reports)
+                except (OSError, ValueError):
+                    self._error(500, "analysis_unavailable", "Local evaluation history could not be analysed.")
                     return
                 self._send(200, result)
                 return

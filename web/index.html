@@ -71,6 +71,12 @@
           <div id="research-priorities" class="research-list"><div class="empty-state">Loading research priorities…</div></div>
           <p class="review-note">Priority points are transparent heuristic weights, not probabilities or expected success. Review the evidence and decide what to do next.</p>
         </section>
+        <section class="panel comparison-panel" id="research-improvement-panel">
+          <div class="section-heading"><div><div class="eyebrow">STAGE 13C / ADAPTIVE IMPROVEMENT</div><h3>Comparable-run improvement tracking</h3></div><button class="secondary-button" id="refresh-research-improvement" type="button">Refresh comparisons</button></div>
+          <p class="result-meta">Tracks repeated case outcomes across runs with identical model and evaluation settings. Only exact matching case IDs are paired; unmatched cases and sample sizes remain visible.</p>
+          <div id="research-improvement" class="research-list"><div class="empty-state">Loading comparable-run analysis…</div></div>
+          <p class="review-note">Structural transitions and exact-phrase checks are diagnostic only. Human scores are subjective. No run is treated as proof of reasoning improvement, and no experiment is changed or executed.</p>
+        </section>
         <section class="panel comparison-panel" id="research-progress-panel">
           <div class="section-heading"><div><div class="eyebrow">STAGE 12D / HUMAN FEEDBACK & PROGRESS</div><h3>Research progress report</h3></div><button class="secondary-button" id="generate-progress-report">Generate report</button></div>
           <p class="result-meta">Build an evidence-linked snapshot from recorded goals, experiments, linked evaluation cases and human reviews saved in this browser. The report is descriptive, not a verdict on a hypothesis or model.</p>
