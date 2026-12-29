@@ -32,8 +32,8 @@ The project now includes a responsive, dependency-free dashboard in `web/`, serv
 - `node --check web/assets/app.js`: passed.
 - `git diff --check`: passed.
 - Live HTTP checks on `127.0.0.1:8766`: `/`, `/assets/styles.css`, `/assets/app.js`, `/health`, `/api/status`, `/api/memories?limit=1`, and `/api/evaluations?limit=1` all returned HTTP 200.
-- Headless Chrome rendered the dashboard successfully; a screenshot was captured locally for visual inspection. The overview displayed API connected, one saved memory, and 13 evaluation reports from the local data available at test time.
+- Headless Chrome rendered the overview and evaluation comparison view successfully; screenshots were captured locally for visual inspection. The evaluation view displayed 13 reports and correctly distinguished valid (green) from failed (red) cases. The chart uses CSS classes rather than inline styles so it works under the restrictive content-security policy.
 - Existing Kali Monitor Agent on port 8765 remained untouched.
 - No live planner inference was triggered during dashboard validation.
 
-No production deployment is part of Stage 9. Browser-level automated interaction tests and a portable/exportable review workflow remain open. Local browser smoke testing verifies the comparison view and review controls render; score persistence still requires a user interaction test.
+No production deployment is part of Stage 9. Browser-level automated interaction tests and a portable/exportable review workflow remain open. Local browser smoke testing verifies the comparison view and review controls render; the score-save interaction and browser-local persistence still require an end-to-end user interaction test. No report data is changed by the scoring UI.
