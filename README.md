@@ -85,3 +85,6 @@ Start the loopback-only API in the foreground:
     PYTHONPATH=src python3 -m hyperspace_lab.api_cli --host 127.0.0.1 --port 8765
 
 Available endpoints include `GET /health`, `GET /api/status`, read-only memory list/search/detail endpoints, and `POST /api/plans` for validated proposals. Planner memory context is opt-in through explicit memory IDs. The API rejects public bind addresses and does not execute plans. See [the API contract and safety limits](docs/API.md).
+
+
+The loopback-only local API also provides redacted, read-only evaluation history endpoints. They omit goals, prompts, plans, model excerpts, and raw report contents. See docs/API.md.

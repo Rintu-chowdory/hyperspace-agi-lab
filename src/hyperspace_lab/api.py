@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlsplit
@@ -13,6 +14,9 @@ from .planner import Planner, PlanningError
 
 MAX_REQUEST_BYTES = 16 * 1024
 MAX_SEARCH_CHARS = 120
+MAX_EVALUATION_REPORT_BYTES = 2 * 1024 * 1024
+EVALUATION_ID_PATTERN = re.compile(r"evaluation_[0-9]{8}T[0-9]{6}Z\Z")
+DEFAULT_EVALUATION_DIR = Path(__file__).resolve().parents[2] / "experiments" / "results"
 
 
 class APIRequestError(ValueError):
@@ -34,6 +38,7 @@ def _json_object(raw: bytes) -> dict[str, Any]:
 def make_handler(
     memory_store: MemoryStore | None = None,
     planner_factory: Callable[[float], Planner] | None = None,
+    evaluation_dir: str | Path | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     store = memory_store or MemoryStore()
 
@@ -41,6 +46,7 @@ def make_handler(
         return Planner(OllamaClient(timeout_seconds=timeout))
 
     create_planner = planner_factory or default_planner_factory
+    reports_dir = Path(evaluation_dir) if evaluation_dir is not None else DEFAULT_EVALUATION_DIR
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "HyperspaceLabAPI/0.1"
@@ -70,6 +76,65 @@ def make_handler(
             if length > MAX_REQUEST_BYTES:
                 raise APIRequestError("Request body is too large.")
             return _json_object(self.rfile.read(length))
+
+        def _evaluation_summary(self, report_id: str) -> dict[str, Any] | None:
+            if not EVALUATION_ID_PATTERN.fullmatch(report_id):
+                return None
+            try:
+                if reports_dir.is_symlink() or not reports_dir.is_dir():
+                    return None
+                root = reports_dir.resolve(strict=True)
+                candidate = reports_dir / f"{report_id}.json"
+                if candidate.is_symlink() or not candidate.is_file():
+                    return None
+                resolved = candidate.resolve(strict=True)
+                if resolved.parent != root or resolved.stat().st_size > MAX_EVALUATION_REPORT_BYTES:
+                    return None
+                payload = json.loads(resolved.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                return None
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                return None
+            if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
+                return None
+            summary = payload.get("summary")
+            if not isinstance(summary, dict):
+                return None
+            safe_cases = []
+            for item in payload["results"]:
+                if not isinstance(item, dict):
+                    continue
+                metrics = item.get("metrics") if isinstance(item.get("metrics"), dict) else {}
+                review = item.get("human_review") if isinstance(item.get("human_review"), dict) else {}
+                check = item.get("requirement_check") if isinstance(item.get("requirement_check"), dict) else {}
+                diagnostics = item.get("quality_diagnostics") if isinstance(item.get("quality_diagnostics"), dict) else {}
+                case_id = item.get("case_id")
+                if not isinstance(case_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", case_id):
+                    case_id = "unknown"
+                duration_ns = metrics.get("wall_duration_ns", 0)
+                safe_cases.append({
+                    "case_id": case_id,
+                    "status": item.get("status") if item.get("status") in ("valid_plan", "failed") else "unknown",
+                    "duration_ms": round(duration_ns / 1_000_000, 2) if isinstance(duration_ns, (int, float)) and not isinstance(duration_ns, bool) and duration_ns >= 0 else None,
+                    "requirement_check": check.get("status") if check.get("status") in ("all_phrases_present", "needs_human_review") else "unavailable",
+                    "quality_flags": [flag for flag in diagnostics.get("flags", []) if isinstance(flag, str)][:20] if isinstance(diagnostics.get("flags", []), list) else [],
+                    "human_scored": review.get("scored") is True,
+                })
+            return {
+                "id": report_id,
+                "created_at": payload.get("created_at") if isinstance(payload.get("created_at"), str) else None,
+                "evaluation_type": payload.get("evaluation_type") if isinstance(payload.get("evaluation_type"), str) else "unknown",
+                "model": payload.get("model") if isinstance(payload.get("model"), str) else "unknown",
+                "summary": {
+                    "total_cases": summary.get("total_cases", len(safe_cases)),
+                    "valid_plans": summary.get("valid_plans", 0),
+                    "failed_cases": summary.get("failed_cases", 0),
+                    "human_scored_cases": summary.get("human_scored_cases", 0),
+                },
+                "execution_performed": payload.get("execution_performed") is True,
+                "cases": safe_cases,
+                "redacted": True,
+            }
 
         def do_GET(self) -> None:  # noqa: N802 - stdlib handler contract
             parsed = urlsplit(self.path)
@@ -103,6 +168,47 @@ def make_handler(
                     self._send(400, {"error": str(exc)})
                     return
                 self._send(200, {"items": [entry.to_dict() for entry in entries], "count": len(entries)})
+                return
+            if parsed.path == "/api/evaluations":
+                params = parse_qs(parsed.query, keep_blank_values=True)
+                try:
+                    if set(params) - {"limit", "offset"}:
+                        raise ValueError("Only limit and offset query parameters are supported.")
+                    if any(len(values) != 1 for values in params.values()):
+                        raise ValueError("Duplicate query parameters are not allowed.")
+                    limit = int(params.get("limit", ["20"])[0])
+                    offset = int(params.get("offset", ["0"])[0])
+                    if not 1 <= limit <= 100 or not 0 <= offset <= 10000:
+                        raise ValueError("limit must be 1..100 and offset must be 0..10000.")
+                except ValueError as exc:
+                    self._send(400, {"error": str(exc)})
+                    return
+                summaries = []
+                try:
+                    if reports_dir.is_dir() and not reports_dir.is_symlink():
+                        ids = sorted(
+                            (path.stem for path in reports_dir.iterdir()
+                             if path.name.endswith(".json") and EVALUATION_ID_PATTERN.fullmatch(path.stem)
+                             and not path.is_symlink()),
+                            reverse=True,
+                        )
+                        for report_id in ids:
+                            item = self._evaluation_summary(report_id)
+                            if item is not None:
+                                summaries.append(item)
+                except OSError:
+                    summaries = []
+                page = summaries[offset:offset + limit]
+                self._send(200, {"items": page, "count": len(page), "total": len(summaries), "limit": limit, "offset": offset, "redacted": True})
+                return
+            evaluation_match = re.fullmatch(r"/api/evaluations/([^/]+)", parsed.path)
+            if evaluation_match:
+                report_id = evaluation_match.group(1)
+                item = self._evaluation_summary(report_id)
+                if item is None:
+                    self._send(404, {"error": "Evaluation report not found."})
+                else:
+                    self._send(200, item)
                 return
             match = re.fullmatch(r"/api/memories/([0-9]+)", parsed.path)
             if match:

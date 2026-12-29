@@ -35,7 +35,9 @@ class APITests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.store = MemoryStore(Path(self.temp.name) / "memory.sqlite3")
         self.memory = self.store.save("Explicit test memory", ["test"])
-        handler = make_handler(self.store, lambda _timeout: FakePlanner())
+        self.reports = Path(self.temp.name) / "results"
+        self.reports.mkdir()
+        handler = make_handler(self.store, lambda _timeout: FakePlanner(), self.reports)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -118,6 +120,73 @@ class APITests(unittest.TestCase):
     def test_unknown_route_returns_404(self):
         with self.assertRaises(HTTPError) as caught:
             self.get_json("/not-here")
+        self.assertEqual(caught.exception.code, 404)
+        caught.exception.close()
+
+
+    def write_report(self, report_id="evaluation_20261229T190046Z"):
+        report = {
+            "schema_version": 1,
+            "created_at": "2026-12-29T19:00:46+00:00",
+            "evaluation_type": "local_planner_sequential",
+            "model": "qwen2.5:0.5b",
+            "execution_performed": False,
+            "summary": {"total_cases": 1, "valid_plans": 1, "failed_cases": 0, "human_scored_cases": 0},
+            "results": [{
+                "case_id": "dashboard-local", "goal": "PRIVATE GOAL MUST NOT APPEAR",
+                "status": "valid_plan", "plan": {"summary": "PRIVATE MODEL OUTPUT MUST NOT APPEAR"},
+                "model_response_excerpt": "PRIVATE EXCERPT MUST NOT APPEAR",
+                "metrics": {"wall_duration_ns": 123456789, "model": "qwen2.5:0.5b"},
+                "requirement_check": {"status": "needs_human_review"},
+                "quality_diagnostics": {"flags": ["one_or_more_required_phrases_missing"]},
+                "human_review": {"scored": False},
+            }],
+        }
+        (self.reports / f"{report_id}.json").write_text(json.dumps(report), encoding="utf-8")
+        return report_id
+
+    def test_evaluation_list_and_detail_are_redacted(self):
+        report_id = self.write_report()
+        _, listing = self.get_json("/api/evaluations")
+        self.assertEqual(listing["total"], 1)
+        self.assertTrue(listing["redacted"])
+        self.assertEqual(listing["items"][0]["id"], report_id)
+        _, detail = self.get_json(f"/api/evaluations/{report_id}")
+        encoded = json.dumps(detail)
+        self.assertTrue(detail["redacted"])
+        self.assertEqual(detail["cases"][0]["case_id"], "dashboard-local")
+        self.assertEqual(detail["cases"][0]["duration_ms"], 123.46)
+        self.assertNotIn("PRIVATE", encoded)
+        self.assertNotIn("goal", detail["cases"][0])
+        self.assertNotIn("plan", detail["cases"][0])
+
+    def test_evaluation_list_pagination_and_query_validation(self):
+        self.write_report()
+        with self.assertRaises(HTTPError) as caught:
+            self.get_json("/api/evaluations?limit=101")
+        self.assertEqual(caught.exception.code, 400)
+        caught.exception.close()
+        _, page = self.get_json("/api/evaluations?limit=1&offset=0")
+        self.assertEqual(page["count"], 1)
+        self.assertEqual(page["limit"], 1)
+
+    def test_evaluation_detail_rejects_traversal_and_unknown_ids(self):
+        for path in ("/api/evaluations/../../README", "/api/evaluations/not-a-report"):
+            with self.subTest(path=path):
+                with self.assertRaises(HTTPError) as caught:
+                    self.get_json(path)
+                self.assertEqual(caught.exception.code, 404)
+                caught.exception.close()
+
+    def test_evaluation_symlink_is_not_served(self):
+        report_id = self.write_report()
+        target = self.reports / f"{report_id}.json"
+        linked = self.reports / "evaluation_20261229T190047Z.json"
+        linked.symlink_to(target)
+        _, listing = self.get_json("/api/evaluations")
+        self.assertEqual(listing["total"], 1)
+        with self.assertRaises(HTTPError) as caught:
+            self.get_json("/api/evaluations/evaluation_20261229T190047Z")
         self.assertEqual(caught.exception.code, 404)
         caught.exception.close()
 

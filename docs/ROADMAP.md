@@ -98,4 +98,7 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Add API contract and safety documentation.
 - [x] Add offline HTTP endpoint tests.
 - [x] Run a live local API smoke test for health, status, and read-only memory access; record results.
-- [ ] Review API error handling, privacy, and browser integration before adding dashboard-facing evaluation endpoints.
+- [x] Review evaluation report privacy and add redacted, read-only evaluation history endpoints.
+- [x] Validate report IDs, pagination, report size, and reject symlink report files.
+- [x] Add offline tests for redaction, traversal rejection, pagination, and symlink handling.
+- [ ] Review API error handling and browser integration before dashboard development.

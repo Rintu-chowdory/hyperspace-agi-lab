@@ -19,6 +19,8 @@ Stop with Ctrl+C. The server is foreground-only and does not install or enable a
 | GET | /api/memories?limit=50&offset=0 | Read a bounded page of saved memories |
 | GET | /api/memories?q=term&limit=50 | Search saved memory content and tags |
 | GET | /api/memories/{id} | Read one saved memory |
+| GET | /api/evaluations?limit=20&offset=0 | List sanitised evaluation summaries |
+| GET | /api/evaluations/{report_id} | Read one sanitised evaluation summary |
 | POST | /api/plans | Generate one validated, proposal-only plan |
 
 Example health check:
@@ -50,7 +52,25 @@ Optional plan fields are memory_ids and requirements. Memory is included only wh
 - Responses use Cache-Control: no-store; request bodies and memory contents are not written to server logs.
 - The server is a development API, not a production-hardened multi-user service. It has no TLS, authentication, rate limiting, or cross-origin browser policy.
 
-Stage 8 will add further dashboard-facing status and evaluation endpoints only after their data contracts and privacy boundaries are reviewed.
+## Evaluation history (Stage 8B)
+
+- GET /api/evaluations lists timestamped reports from the project's fixed experiments/results directory. limit is 1..100 and offset is 0..10000.
+- GET /api/evaluations/{report_id} accepts only IDs matching evaluation_YYYYMMDDTHHMMSSZ.
+- Both endpoints are read-only and never run model inference.
+- Responses are deliberately redacted: they include report timestamp, model name, aggregate case counts, case IDs/status, elapsed time, requirement-check status, quality flags, and human-scoring status.
+- They do not return goals, prompts, plan text, model-response excerpts, errors, memory content, or raw report JSON.
+- Only regular non-symlink JSON files with the expected generated filename pattern are considered. Files are limited to 2 MiB. Malformed/unreadable reports are skipped or return not found.
+- The report directory is fixed by the application; clients cannot supply filesystem paths.
+
+Example list:
+
+    curl 'http://127.0.0.1:8766/api/evaluations?limit=20&offset=0'
+
+Example detail (replace the ID with one returned by the list):
+
+    curl http://127.0.0.1:8766/api/evaluations/evaluation_20261229T201717Z
+
+This remains a local development API. Redaction reduces accidental disclosure but is not a substitute for authentication; do not expose the service outside loopback.
 
 
 ## Stage 8 initial smoke test
