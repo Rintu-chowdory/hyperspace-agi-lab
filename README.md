@@ -29,7 +29,8 @@ A local-first research project exploring practical building blocks of general-pu
 **Stage 9 — Research Dashboard:** the first local dashboard implementation is now included. It provides:
 
 - **Live API health and system status** — connection state, project/API version, loopback boundary, memory count, and evaluation count.
-- **Evaluation history and experiment metrics** — browse redacted reports, case status, elapsed time, requirement-check signals, and human-scoring status.
+- **Evaluation history and experiment metrics** — browse redacted reports, case status, elapsed time, requirement-check signals, and compare recent structural outcomes with lightweight charts.
+- **Human review workflow** — assign a 0–10 quality score and add notes for each evaluation case. These annotations stay in browser storage on that device and do not alter source reports or sync to other devices.
 - **Planner interface** — submit a goal to the local planner, choose model/output limits, add requirements, and explicitly select saved memory IDs. Results are proposals only.
 - **Memory browser and search** — view and search saved local memories and tags; the dashboard is read-only and cannot edit or delete memory.
 - **Model and inference information** — select the configured local model and inspect the inference duration returned by a planner request.
@@ -112,4 +113,4 @@ Stage 8C hardens the local API with structured JSON errors, strict request valid
 
 ## Dashboard roadmap
 
-The dashboard feature set is being developed in stages. The current local release includes the overview, proposal-only planner, evaluation history, memory browser/search, model selection, and runtime status. Planned follow-up work includes richer experiment comparisons and charts, explicit human review/scoring workflows, improved accessibility and interaction tests, and a deployment-ready frontend/API architecture. Any hosted frontend must keep private memory and local inference endpoints off the public internet.
+The dashboard feature set is being developed in stages. The current local release includes the overview, proposal-only planner, evaluation history, memory browser/search, model selection, and runtime status. Planned follow-up work includes richer experiment comparisons, server-backed optional review export, improved accessibility and interaction tests, and a deployment-ready frontend/API architecture. Any hosted frontend must keep private memory and local inference endpoints off the public internet.

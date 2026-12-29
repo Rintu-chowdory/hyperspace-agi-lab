@@ -10,6 +10,8 @@ The project now includes a responsive, dependency-free dashboard in `web/`, serv
 - Proposal rendering that labels output as unexecuted and requiring human review.
 - Read-only memory browser and content/tag search.
 - Redacted evaluation list and detail views with case status, duration, requirement-check status, quality flags, and human-scoring status.
+- Recent-run comparison chart for structurally valid versus failed cases.
+- Human review UI with a 0–10 score and up to 500 characters of notes per case. Reviews are stored in browser localStorage on the current device only; they do not modify reports or sync to another device.
 
 ## Security and privacy
 
@@ -34,4 +36,4 @@ The project now includes a responsive, dependency-free dashboard in `web/`, serv
 - Existing Kali Monitor Agent on port 8765 remained untouched.
 - No live planner inference was triggered during dashboard validation.
 
-No production deployment is part of Stage 9. Browser-level interaction tests and the richer follow-up items remain open.
+No production deployment is part of Stage 9. Browser-level automated interaction tests and a portable/exportable review workflow remain open. Local browser smoke testing verifies the comparison view and review controls render; score persistence still requires a user interaction test.
