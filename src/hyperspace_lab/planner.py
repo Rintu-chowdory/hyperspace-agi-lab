@@ -99,6 +99,10 @@ def _parse_labeled_response(
     used_defaults = False
     summary_value = fields.get("SUMMARY") or goal[:120]
     title_value = fields.get("TASK") or "Review proposed goal"
+    if len(title_value) > 100:
+        shortened = title_value[:100]
+        title_value = shortened.rsplit(" ", 1)[0] if " " in shortened else shortened
+        used_defaults = True
     description_value = fields.get("DESCRIPTION") or "Define a reviewable next step."
     success_value = fields.get("SUCCESS") or "A human verifies the proposed result."
     if any(not fields.get(key) for key in ("SUMMARY", "TASK", "DESCRIPTION", "SUCCESS")):
@@ -114,7 +118,7 @@ def _parse_labeled_response(
     assumptions = [] if assumptions_text.lower().startswith(("none", "no assumption", "n/a", "-")) else [assumptions_text]
     risks = [] if risks_text.lower().startswith(("none", "no risk", "n/a", "-")) else [risks_text]
     if used_defaults:
-        assumptions.append("Some plan fields used safe defaults.")
+        assumptions.append("Some plan fields used safe defaults or were shortened to fit limits.")
         risks.append("Review the model output before acting.")
     return Plan(
         goal=goal,

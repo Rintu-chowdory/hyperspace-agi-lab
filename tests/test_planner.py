@@ -48,11 +48,23 @@ class PlanParsingTests(unittest.TestCase):
         self.assertEqual(plan.risks, ())
 
 
+    def test_overlong_labeled_task_title_is_bounded_and_flagged(self):
+        response = (
+            "SUMMARY: Build dashboard\n"
+            "TASK: " + "Create a comprehensive dashboard plan " * 8 + "\n"
+            "DESCRIPTION: Define a reviewable next step\n"
+            "SUCCESS: Human reviews the result\n"
+            "ASSUMPTIONS: none\nRISKS: none"
+        )
+        plan = parse_plan_response(response, goal="Build dashboard", model="qwen2.5:0.5b")
+        self.assertLessEqual(len(plan.tasks[0].title), 100)
+        self.assertIn("Some plan fields used safe defaults or were shortened to fit limits.", plan.assumptions)
+
     def test_partial_labeled_response_uses_safe_defaults(self):
         response = "SUMMARY: Build a local dashboard\nTASK: Create dashboard\nSUCCESS: Dashboard successfully created"
         plan = parse_plan_response(response, goal="Build dashboard", model="qwen2.5:0.5b")
         self.assertEqual(plan.tasks[0].success_criteria, "A human verifies the proposed result.")
-        self.assertIn("Some plan fields used safe defaults.", plan.assumptions)
+        self.assertIn("Some plan fields used safe defaults or were shortened to fit limits.", plan.assumptions)
         self.assertIn("Review the model output before acting.", plan.risks)
 
     def test_invalid_json_is_rejected(self):
