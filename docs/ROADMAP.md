@@ -115,3 +115,9 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 **Initial implementation:** same-origin static dashboard served by the loopback-only Python API. Includes health/status overview, proposal-only planner form, explicit memory selection, read-only memory browser/search, and redacted evaluation history with diagnostic metrics. No automatic inference, plan execution, CORS, analytics, or third-party assets.
 
 **Follow-up:** automated browser interaction/accessibility testing, richer statistical comparisons, and optional export/import of human review annotations. The initial comparison chart and browser-local scoring UI are implemented; annotations are not yet portable across devices. Deployment is deferred to Stage 10 and must not expose private local inference or memory endpoints.
+
+## Stage 10 — Deployment and infrastructure
+
+**Security boundary:** the public Vercel site is a static project landing page from `site/`. It does not connect to the private dashboard API, local Ollama, SQLite memory, or evaluation reports. The full interactive dashboard remains local on Kali at `127.0.0.1:8766`.
+
+**Initial deployment plan:** link the public GitHub repository to a Vercel project using `site/` as its root directory. Validate a preview deployment before considering production promotion. No tunnel, reverse proxy, public API, or LAN binding is introduced. Deployment status and URLs are recorded only after the platform confirms them.
