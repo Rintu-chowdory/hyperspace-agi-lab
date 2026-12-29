@@ -107,4 +107,4 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Reject duplicate JSON keys and non-finite planner timeout values.
 - [x] Confirm no cross-origin CORS access is enabled; document same-origin browser policy.
 - [x] Add regression tests for API errors, methods, query validation, and request edge cases.
-- [ ] Review API error handling and browser integration before dashboard development.
+- [x] Review API error handling and same-origin browser policy before dashboard development.
