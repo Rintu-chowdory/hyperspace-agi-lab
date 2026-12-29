@@ -78,5 +78,10 @@
 - [x] Record Stage 7C compact-prompt benchmarks and malformed-output diagnostics.
 - [x] Reduce planner context and default token budget for CPU-only inference.
 - [x] Add deterministic requirement assignment and Markdown-wrapper normalization without relaxing task validation.
-- [ ] Compare an alternative installed local model only if memory and CPU headroom permit.
+- [x] Attempt one bounded benchmark of the already-installed alternative model; record the timeout/resource limitation in `docs/STAGE7_RESULTS.md`.
 - [ ] Obtain human rubric scores before claiming any quality improvement.
+
+
+### Stage 7D closure note
+
+The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second limit without returning a plan. The API was reachable afterward, but the cause of the generation timeout is not proven. No further model benchmark is recommended on the current low-headroom machine. Stage 7D is closed as an inconclusive, documented attempt; human rubric scoring and manual plan-quality comparison remain open Stage 7 items.

@@ -83,4 +83,36 @@ All three Stage 7C runs returned HTTP 200 from Ollama; the failures were malform
 
 ### Conclusion
 
-The smaller prompt and context reduce the generation budget, but they do not make qwen2.5:0.5b reliably follow the required planning format on this two-core CPU. The strict parser correctly refuses the outputs. No semantic quality score or improvement is claimed. A larger installed model (llama3.2:latest) has not been benchmarked because the machine has limited RAM headroom and CPU capacity; testing it could cause heavy swapping and long delays. The next sensible step is to review available hardware headroom and decide whether to test that existing model in one carefully bounded run, or keep the planner as an offline-tested prototype.
+The smaller prompt and context reduce the generation budget, but they do not make qwen2.5:0.5b reliably follow the required planning format on this two-core CPU. The strict parser correctly refuses the outputs. No semantic quality score or improvement is claimed. An alternative installed model was subsequently tested in one carefully bounded Stage 7D run; see the Stage 7D section below. The result did not produce a plan and does not establish a model-quality comparison.
+
+
+## Stage 7D — alternative installed-model benchmark (2026-12-29)
+
+### Test configuration
+
+- Model: `llama3.2:latest` (already installed; no model download).
+- Case: `dashboard-local` only.
+- Generation cap: 96 tokens.
+- Request timeout: 120 seconds.
+- Ollama endpoint: `http://172.17.0.1:11434`.
+- Execution: one sequential live attempt; no concurrent evaluation was started.
+
+### Result
+
+- Evaluation status: failed; 0 valid plans and 1 failed case.
+- Wall time: approximately 120.11 seconds.
+- Error recorded by the evaluation runner: `OllamaConnectionError` — the planner could not reach the local Ollama endpoint within the request window.
+- No plan was returned, so task structure, requirement coverage, and semantic quality could not be scored or compared with the Qwen 0.5B attempts.
+- The local report is `experiments/results/evaluation_20261229T201717Z.json`; it remains Git-ignored because evaluation reports can contain prompt and model output.
+
+### Resource and endpoint observations
+
+During the attempt, available RAM fell to approximately 1.1–1.3 GiB and swap use rose to about 2.4 GiB. A Llama model runner process was observed using approximately 2.15 GiB RSS and substantial CPU. After the evaluation ended, the runner was no longer present. A follow-up request to the Ollama `/api/tags` endpoint returned HTTP 200 in approximately 0.004 seconds. This confirms that the API was reachable afterward, but it does not establish the precise cause of the timed-out generation request. The observations are consistent with resource pressure or a stalled/overlong generation, but the root cause is not proven.
+
+No Ollama service configuration was changed, no model was downloaded, and no unrelated services or workflows were modified.
+
+### Stage 7D conclusion
+
+The alternative-model benchmark was attempted and recorded, but it did not produce a usable plan. On this CPU-only machine, `llama3.2:latest` is not a practical replacement under the tested 96-token/120-second configuration. Stage 7D is therefore closed as a documented negative/inconclusive benchmark, not as a successful model-quality comparison. Do not claim that Llama 3.2 is intrinsically worse than Qwen: the run produced no output to compare.
+
+Stage 7 implementation and diagnostics remain available, but planner quality improvement has not been demonstrated. Human rubric scoring and a manual comparison of accepted plans remain outstanding. Keep future model experiments off this machine unless resource headroom or the test setup materially changes.

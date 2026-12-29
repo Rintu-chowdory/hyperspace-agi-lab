@@ -55,3 +55,8 @@ Each evaluation case now passes its `expected_properties` into the planner promp
 The planner asks for two compact numbered task blocks. Each task has a title, description, observable success criterion, and predetermined requirement IDs. The parser accepts 2–4 structured tasks, normalizes cosmetic Markdown bullets/bold markers, and rejects incomplete blocks, duplicate task titles, unknown IDs, duplicate mappings, and missing requirement coverage. Requirement assignments are determined from the input requirements and echoed by the model; they do not prove semantic satisfaction. Evaluation diagnostics flag malformed output and mapping failures.
 
 Stage 7C shortened the prompt, reduced the context window to 768, and lowered the default output budget to 128 tokens. Three live qwen2.5:0.5b attempts at 96 tokens still returned incomplete or malformed responses (about 30, 77, and 63 seconds). See docs/STAGE7_RESULTS.md. Offline tests passed, but live quality improvement has not been demonstrated.
+
+
+## Stage 7D alternative-model result
+
+A single `llama3.2:latest` `dashboard-local` attempt (96-token cap, 120-second timeout) failed after approximately 120.11 seconds with an `OllamaConnectionError`; no plan was produced. During the attempt, available RAM fell to roughly 1.1–1.3 GiB and swap use was approximately 2.4 GiB. A subsequent `/api/tags` check returned HTTP 200 quickly, so the exact generation failure cause is not established. The report is local and Git-ignored at `experiments/results/evaluation_20261229T201717Z.json`. This is not a model-quality comparison. See `docs/STAGE7_RESULTS.md` for details.
