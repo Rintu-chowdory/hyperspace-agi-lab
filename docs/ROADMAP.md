@@ -75,4 +75,8 @@
 - [x] Add regression tests for strict parsing and evaluation diagnostics.
 - [x] Attempt a live smoke test using the Stage 7A/7B protocol and record the 120-second timeout (docs/STAGE7_RESULTS.md).
 - [ ] Review the generated plan manually and compare it with the Stage 6 baseline.
-- [ ] Decide whether a larger local model or a multi-pass approach is justified by measured results.
+- [x] Record Stage 7C compact-prompt benchmarks and malformed-output diagnostics.
+- [x] Reduce planner context and default token budget for CPU-only inference.
+- [x] Add deterministic requirement assignment and Markdown-wrapper normalization without relaxing task validation.
+- [ ] Compare an alternative installed local model only if memory and CPU headroom permit.
+- [ ] Obtain human rubric scores before claiming any quality improvement.

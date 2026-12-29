@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 from hyperspace_lab.evaluation import evaluate_case, load_cases, run_evaluation
-from hyperspace_lab.planner import Plan, PlanTask
+from hyperspace_lab.planner import Plan, PlanTask, PlanningError
 
 class EvaluationTests(unittest.TestCase):
     def test_load_cases_rejects_duplicate_ids(self):
@@ -58,6 +58,17 @@ class EvaluationTests(unittest.TestCase):
         self.assertTrue(diagnostics["fallbacks_or_truncation_detected"])
         self.assertEqual(diagnostics["possibly_vague_success_criteria"], ["Build"])
         self.assertIn("model_output_used_safe_defaults_or_truncation", diagnostics["flags"])
+
+    def test_failed_case_preserves_bounded_model_response_diagnostics(self):
+        planner = Mock()
+        error = PlanningError("malformed output")
+        error.response_excerpt = "Echoed goal text"
+        error.inference_duration_ns = 987
+        planner.create_plan.side_effect = error
+        result = evaluate_case({"id": "x", "goal": "test"}, planner,
+                               model="qwen2.5:0.5b", max_tokens=96, timeout=120)
+        self.assertEqual(result["model_response_excerpt"], "Echoed goal text")
+        self.assertEqual(result["model_inference_duration_ns"], 987)
 
     def test_failed_case_is_recorded_without_aborting_report(self):
         planner = Mock()

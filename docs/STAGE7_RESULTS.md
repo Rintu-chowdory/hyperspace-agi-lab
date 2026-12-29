@@ -49,10 +49,38 @@ Implemented after the initial Stage 7 smoke test:
 - Removed silent safe-default generation from the labeled parser. Missing task blocks or fields now fail closed with PlanningError.
 - JSON responses are subject to the same 2–4 task and requirement-coverage checks.
 - Added deterministic evaluation flags for out-of-range task counts, duplicate task titles, and invalid/missing requirement mappings.
-- Requirement-ID mapping is explicitly model-reported metadata, not proof that the content semantically satisfies the requirement.
+- Stage 7A initially used model-reported requirement mappings; Stage 7C changed this to deterministic assignments from the input list, echoed by the model. Neither approach proves semantic satisfaction.
 - Increased planner/evaluation default output budget from 96 to 192 tokens to allow the required multi-task response. The cap remains bounded and configurable.
 - Plans remain proposals only; no task execution, shell access, file mutation, or external actions were added.
 
 Offline verification: 45 tests passed; compile check passed.
 
 The first live evaluation attempt using the new protocol (qwen2.5:0.5b, 192 max tokens) timed out after 120 seconds. Ollama logged HTTP 500 after 2 minutes. The evaluation recorded one failed case and no plan. This is a local inference/runtime limitation, not a planner-quality result. The report remains local at experiments/results/evaluation_20261229T195519Z.json. No service configuration was changed.
+
+
+## Stage 7C — compact protocol and performance/quality comparison
+
+### Changes
+
+- Reduced the planner prompt to a compact eight-line, two-task protocol.
+- Each task requests a short title, one concrete action, one observable check/artifact, and requirement IDs.
+- Requirement IDs are assigned deterministically from the input list across the two tasks. The model is asked to copy those assignments; this removes the need for the small model to invent or distribute IDs. The mapping is not semantic proof.
+- Reduced the planner context window from 1024 to 768 tokens and lowered the default generation budget from 192 to 128 tokens. The live comparison below used an explicit 96-token cap.
+- The parser now normalizes cosmetic Markdown bullets/bold wrappers but still rejects missing task fields, incomplete task counts, and invalid requirement coverage.
+- Parse failures retain a bounded 1,200-character model-response excerpt and inference duration in the local evaluation report. This makes malformed generations diagnosable without saving full prompts or responses.
+- No Ollama service settings were changed and no models were downloaded.
+
+### Live comparison on qwen2.5:0.5b
+
+| Attempt | Output budget | Inference time | Result |
+|---|---:|---:|---|
+| Stage 7A strict protocol | 192 tokens | Timed out at 120 s | No plan |
+| Stage 7C compact prompt, first run | 96 tokens | 29.7 s | Markdown output stopped during task 1 |
+| Stage 7C compact prompt, second run | 96 tokens | 76.6 s | Two tasks, but missing requirement coverage and unusable success criteria |
+| Stage 7C compact prompt, final run | 96 tokens | 62.6 s | Model echoed the goal/requirement input instead of producing task blocks |
+
+All three Stage 7C runs returned HTTP 200 from Ollama; the failures were malformed/incomplete model output, not endpoint unavailability. None produced an accepted plan. The Stage 6 one-task smoke test (15.88 s, 64-token cap) is not an apples-to-apples quality comparison because it used the earlier permissive protocol and accepted fallback output.
+
+### Conclusion
+
+The smaller prompt and context reduce the generation budget, but they do not make qwen2.5:0.5b reliably follow the required planning format on this two-core CPU. The strict parser correctly refuses the outputs. No semantic quality score or improvement is claimed. A larger installed model (llama3.2:latest) has not been benchmarked because the machine has limited RAM headroom and CPU capacity; testing it could cause heavy swapping and long delays. The next sensible step is to review available hardware headroom and decide whether to test that existing model in one carefully bounded run, or keep the planner as an offline-tested prototype.

@@ -79,7 +79,7 @@ def evaluate_case(case: dict[str, Any], planner: Planner, *, model: str,
                 "status": "all_phrases_present" if not missing else "needs_human_review",
             },
             requirement_mapping={
-                "method": "model_reported_id_mapping_not_semantic_validation",
+                "method": "prompt_assigned_id_mapping_echoed_by_model_not_semantic_validation",
                 "expected_ids": expected_ids,
                 "mapped_ids": mapped_ids,
                 "missing_ids": missing_ids,
@@ -98,6 +98,12 @@ def evaluate_case(case: dict[str, Any], planner: Planner, *, model: str,
         )
     except Exception as exc:
         result["error"] = f"{type(exc).__name__}: {exc}"
+        response_excerpt = getattr(exc, "response_excerpt", None)
+        if isinstance(response_excerpt, str):
+            result["model_response_excerpt"] = response_excerpt
+        duration_ns = getattr(exc, "inference_duration_ns", None)
+        if isinstance(duration_ns, int):
+            result["model_inference_duration_ns"] = duration_ns
     after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     result["metrics"] = {
         "wall_duration_ns": time.perf_counter_ns() - started_wall,

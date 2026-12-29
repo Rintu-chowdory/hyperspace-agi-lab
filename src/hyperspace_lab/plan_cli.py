@@ -16,7 +16,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--goal", required=True, help="Goal to plan (maximum 4,000 characters).")
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"Local model name (default: {DEFAULT_MODEL}).")
-    parser.add_argument("--max-tokens", type=int, default=192, help="Maximum generated tokens (1-512); keep small for CPU-only systems.")
+    parser.add_argument("--max-tokens", type=int, default=128, help="Maximum generated tokens (1-512); keep small for CPU-only systems.")
     parser.add_argument("--temperature", type=float, default=0.0, help="Sampling temperature (0-2).")
     parser.add_argument("--timeout", type=float, default=120, help="Request timeout in seconds (1-120).")
     parser.add_argument("--memory-id", type=int, action="append", default=[], metavar="ID", help="Explicitly include a saved memory; may be repeated.")

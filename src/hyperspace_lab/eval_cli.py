@@ -13,7 +13,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="hyperspace-eval", description="Evaluate local planner cases sequentially.")
     parser.add_argument("--case", action="append", help="Run only this case ID; repeatable.")
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--max-tokens", type=int, default=192)
+    parser.add_argument("--max-tokens", type=int, default=128)
     parser.add_argument("--timeout", type=float, default=120)
     parser.add_argument("--memory-id", type=int, action="append", default=[])
     parser.add_argument("--cases-file", default=str(CASE_FILE))

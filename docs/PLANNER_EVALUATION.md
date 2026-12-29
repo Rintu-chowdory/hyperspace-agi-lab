@@ -10,7 +10,7 @@ The evaluation runner is opt-in and sequential. First list the case IDs without 
 
 Run one case (recommended on low-resource systems):
 
-    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.eval_cli --case dashboard-local --model qwen2.5:0.5b --max-tokens 192 --timeout 120 --run-live
+    OLLAMA_HOST=http://172.17.0.1:11434 PYTHONPATH=src python3 -m hyperspace_lab.eval_cli --case dashboard-local --model qwen2.5:0.5b --max-tokens 128 --timeout 120 --run-live
 
 Omit --case to run all cases in sequence. --run-live is mandatory for model inference. Reports default to experiments/results/ and are Git-ignored. You can choose a different location with --output.
 
@@ -52,6 +52,6 @@ Each evaluation case now passes its `expected_properties` into the planner promp
 
 ## Stage 7A/7B strict response validation
 
-The planner now requires 2–4 numbered task blocks. Each task has a title, description, observable success criterion, and requirement IDs. The parser rejects incomplete blocks, duplicate task titles, unknown IDs, duplicate mappings, and missing requirement coverage. Requirement mappings are model-reported metadata only; they do not prove semantic satisfaction. Evaluation diagnostics also flag task counts outside the allowed range and malformed mappings.
+The planner asks for two compact numbered task blocks. Each task has a title, description, observable success criterion, and predetermined requirement IDs. The parser accepts 2–4 structured tasks, normalizes cosmetic Markdown bullets/bold markers, and rejects incomplete blocks, duplicate task titles, unknown IDs, duplicate mappings, and missing requirement coverage. Requirement assignments are determined from the input requirements and echoed by the model; they do not prove semantic satisfaction. Evaluation diagnostics flag malformed output and mapping failures.
 
-The Stage 7A/7B live smoke test on qwen2.5:0.5b with 192 max tokens timed out after 120 seconds. See docs/STAGE7_RESULTS.md. Offline tests passed, but live quality improvement has not been demonstrated.
+Stage 7C shortened the prompt, reduced the context window to 768, and lowered the default output budget to 128 tokens. Three live qwen2.5:0.5b attempts at 96 tokens still returned incomplete or malformed responses (about 30, 77, and 63 seconds). See docs/STAGE7_RESULTS.md. Offline tests passed, but live quality improvement has not been demonstrated.
