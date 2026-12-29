@@ -16,7 +16,7 @@ from .memory import MemoryErrorBase, MemoryStore
 from .planner import Planner, PlanningError
 from .research import ResearchConflict, ResearchError, ResearchStore
 from .suggestions import suggest_experiments
-from .research_intelligence import analyze_research_history, recommend_research_priorities, analyze_adaptive_improvement
+from .research_intelligence import analyze_research_history, recommend_research_priorities, analyze_adaptive_improvement, build_research_orchestration
 
 MAX_REQUEST_BYTES = 16 * 1024
 MAX_SEARCH_CHARS = 120
@@ -281,6 +281,35 @@ def make_handler(
                     self._error(400, "invalid_query", str(exc))
                     return
                 self._send(200, {"items": [entry.to_dict() for entry in entries], "count": len(entries), "limit": limit, "offset": offset})
+                return
+            if parsed.path == "/api/research/orchestration":
+                params = parse_qs(parsed.query, keep_blank_values=True)
+                if params or parsed.query:
+                    self._error(400, "invalid_query", "The research orchestration endpoint does not accept query parameters.")
+                    return
+                try:
+                    goals = research.list_goals(limit=100)
+                    experiments = research.list_experiments(limit=100)
+                    evidence = []
+                    for experiment in experiments:
+                        for link in research.list_evidence(int(experiment["id"])):
+                            report = self._evaluation_summary(str(link["report_id"]))
+                            if report is None:
+                                evidence.append({"available": False, "experiment_id": experiment["id"],
+                                                 "report_id": link["report_id"]})
+                                continue
+                            selected_ids = set(link["case_ids"])
+                            selected = [case for case in report["cases"] if case["case_id"] in selected_ids]
+                            evidence.append({"available": True, "experiment_id": experiment["id"],
+                                             "report_id": link["report_id"], "summary": {
+                                "quality_flags": sorted({flag for case in selected for flag in case["quality_flags"]}),
+                            }})
+                    priorities = recommend_research_priorities(goals, experiments, evidence)
+                    result = build_research_orchestration(goals, experiments, priorities)
+                except ValueError as exc:
+                    self._error(400, "invalid_query", str(exc))
+                    return
+                self._send(200, result)
                 return
             if parsed.path == "/api/research/priorities":
                 params = parse_qs(parsed.query, keep_blank_values=True)

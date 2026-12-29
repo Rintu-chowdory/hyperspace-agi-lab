@@ -306,3 +306,98 @@ def analyze_adaptive_improvement(reports: list[dict[str, Any]]) -> dict[str, Any
             "Comparisons are descriptive and read-only; no model calls, experiment execution, or record changes occur.",
         ],
     }
+
+
+def build_research_orchestration(goals: list[dict[str, Any]], experiments: list[dict[str, Any]],
+                                 priorities: dict[str, Any]) -> dict[str, Any]:
+    """Prepare bounded research-cycle drafts from recorded metadata; never persist or execute."""
+    goals_by_id = {item.get("id"): item for item in goals}
+    experiments_by_goal: dict[object, list[dict[str, Any]]] = defaultdict(list)
+    for item in experiments:
+        experiments_by_goal[item.get("goal_id")].append(item)
+
+    cycles = []
+    for recommendation in priorities.get("recommendations", [])[:20]:
+        goal_ref = recommendation.get("goal", {})
+        goal = goals_by_id.get(goal_ref.get("id"))
+        if not goal:
+            continue
+        related = [item for item in experiments_by_goal.get(goal.get("id"), [])
+                   if item.get("id") in recommendation.get("experiment_ids", [])]
+        kind = recommendation.get("kind", "review_recorded_evidence")
+        title = str(goal.get("title", "Research goal"))[:160]
+        if kind == "baseline_experiment_gap":
+            hypothesis = f"A bounded baseline experiment can produce an initial, reviewable measurement for: {title}."
+            question = "What observable baseline can be measured repeatedly without changing multiple variables?"
+            design = ["Define one observable outcome and a fixed case set.",
+                      "Record the current configuration and baseline before making changes.",
+                      "Repeat the same bounded evaluation and retain failures as well as successes."]
+        elif kind == "completed_without_evidence":
+            hypothesis = "The recorded outcome may be traceable to existing local evaluation cases once the correct evidence is linked."
+            question = "Which existing report and exact case IDs genuinely support or contradict the recorded outcome?"
+            design = ["Inspect the referenced completed experiment and its recorded outcome.",
+                      "Locate an existing local evaluation report; do not create or rerun one for this review.",
+                      "Link only verified report and case IDs using the existing evidence workflow."]
+        elif kind == "completed_without_outcome":
+            hypothesis = "A concise outcome record can make the completed experiment interpretable and reviewable."
+            question = "What was directly observed, what was measured, and what remains uncertain?"
+            design = ["Review the original experiment notes and available evidence.",
+                      "Separate direct observations from interpretation.",
+                      "Record limitations and unresolved questions with the outcome."]
+        elif kind == "unavailable_evidence":
+            hypothesis = "The evidence trace may be restored if the original local report is still available."
+            question = "Does the exact referenced report still exist and match the linked experiment?"
+            design = ["Check the exact report reference and local file availability.",
+                      "Verify report identity and selected case IDs before relinking.",
+                      "If unavailable, preserve the gap; do not substitute unrelated evidence."]
+        else:
+            hypothesis = "The repeated diagnostic signal may be reproducible under the recorded evaluation conditions."
+            question = "Does the diagnostic recur in the same cases and configuration, and what alternative explanations remain?"
+            design = ["Inspect each referenced case and report under the same recorded configuration.",
+                      "Check whether case definitions and explicit memory context are comparable.",
+                      "Document competing explanations before proposing a controlled change."]
+
+        cycles.append({
+            "id": recommendation.get("id", f"goal-{goal.get('id')}"),
+            "goal": {"id": goal.get("id"), "title": title, "status": goal.get("status", "unknown")},
+            "priority": {"kind": kind, "score": recommendation.get("priority_score", 0),
+                         "label": recommendation.get("priority_label", "low")},
+            "trigger": recommendation.get("title", "Recorded research gap"),
+            "hypothesis_draft": hypothesis,
+            "research_question": question,
+            "experiment_design": design,
+            "evaluation_criteria": [
+                "Predefine the observable outcome and the fixed case set before any run.",
+                "Keep model, token limit, timeout, case definitions, and explicit memory IDs recorded.",
+                "Report sample counts, failures, missing data, and limitations; do not infer semantic quality from structural checks.",
+            ],
+            "related_experiment_ids": [item.get("id") for item in related],
+            "evidence_refs": recommendation.get("evidence_refs", []),
+            "next_decision": "After a human-reviewed outcome is recorded, compare only compatible evidence and request a fresh orchestration review.",
+            "approval_required": True,
+            "automatic_action": False,
+            "execution_ready": False,
+        })
+
+    return {
+        "method": "deterministic_human_gated_research_cycle_v1",
+        "sample": {"goal_count": len(goals), "experiment_count": len(experiments),
+                   "priority_count": len(priorities.get("recommendations", [])),
+                   "cycle_draft_count": len(cycles)},
+        "cycles": cycles,
+        "workflow": ["inspect recorded gap", "review hypothesis and design", "human approves and registers any experiment",
+                     "human separately runs an evaluation", "link verified evidence and record the outcome",
+                     "review comparable evidence and choose the next direction"],
+        "safety": {
+            "read_only": True, "approval_required": True, "automatic_action": False,
+            "model_inference": False, "experiment_execution": False, "memory_selection": False,
+            "research_record_mutation": False,
+        },
+        "limitations": [
+            "Cycle drafts are deterministic templates derived from recorded goals and priority rules, not model-generated discoveries.",
+            "A draft hypothesis is a question to test, not a finding or claim that the hypothesis is true.",
+            "Priority scores are heuristic points, not probability, confidence, or expected success.",
+            "The dashboard does not execute, register, approve, or persist any cycle draft.",
+            "Evaluation criteria are procedural safeguards; structural checks do not establish semantic reasoning quality.",
+        ],
+    }

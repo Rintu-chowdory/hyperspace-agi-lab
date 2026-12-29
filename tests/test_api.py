@@ -105,6 +105,23 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 404)
         self.assertEqual(body["error"]["code"], "not_found")
 
+    def test_research_orchestration_endpoint_returns_read_only_human_gated_cycle(self):
+        status, _, goal = self.request("POST", "/api/research/goals",
+            json.dumps({"title": "Orchestration goal"}).encode(), {"Content-Type": "application/json"})
+        self.assertEqual(status, 201)
+        status, result = self.get_json("/api/research/orchestration")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["method"], "deterministic_human_gated_research_cycle_v1")
+        self.assertEqual(result["sample"]["cycle_draft_count"], 1)
+        self.assertTrue(result["safety"]["read_only"])
+        self.assertFalse(result["safety"]["experiment_execution"])
+        self.assertTrue(result["cycles"][0]["approval_required"])
+        self.assertFalse(result["cycles"][0]["automatic_action"])
+        self.assertFalse(result["cycles"][0]["execution_ready"])
+        status, _, body = self.request("GET", "/api/research/orchestration?limit=1")
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "invalid_query")
+
     def test_research_priorities_endpoint_returns_explainable_advisory_items(self):
         status, _, goal = self.request("POST", "/api/research/goals",
             json.dumps({"title": "Priority goal"}).encode(), {"Content-Type": "application/json"})

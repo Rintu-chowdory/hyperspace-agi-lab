@@ -202,3 +202,15 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 ### Planned Stage 13 follow-up
 - [x] Stage 13B — Explainable, advisory research-priority recommendations with evidence traceability and explicit human approval.
 - [x] Stage 13C — Historical comparison of repeated weaknesses across comparable cases/runs, with sample-size and comparability warnings.
+
+
+## Stage 14 — Human-Gated Research Orchestration
+
+### Stage 14A — Deterministic research-cycle proposals (implemented)
+- [x] Combine recorded goals, experiments, linked evidence diagnostics, and explainable priorities into bounded research-cycle drafts.
+- [x] Produce a hypothesis draft, research question, experiment-design steps, procedural evaluation criteria, evidence references, and a next-decision prompt.
+- [x] Add a read-only loopback API endpoint with a strict no-query contract.
+- [x] Add a dashboard panel that displays sample counts, draft cycles, workflow steps, and safety state.
+- [x] Require explicit human review; no cycle draft is persisted, registered, approved, or executed.
+- [x] Add unit and API regression coverage for output shape, approval flags, and disabled actions.
+- [x] Document that drafts are deterministic templates, not autonomous discoveries or evidence of AGI/ASI.

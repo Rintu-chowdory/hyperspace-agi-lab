@@ -1,6 +1,6 @@
 import unittest
 
-from hyperspace_lab.research_intelligence import analyze_research_history, recommend_research_priorities
+from hyperspace_lab.research_intelligence import analyze_research_history, recommend_research_priorities, build_research_orchestration
 
 
 class ResearchIntelligenceTests(unittest.TestCase):
@@ -77,6 +77,22 @@ class ResearchIntelligenceTests(unittest.TestCase):
         self.assertEqual(result["recommendations"][0]["kind"], "unavailable_evidence")
         self.assertIn("not a negative result", " ".join(result["limitations"]))
         self.assertEqual(result["recommendations"][0]["evidence_refs"][0]["report_id"], "evaluation_missing")
+
+
+    def test_orchestration_builds_reviewable_cycle_without_actions(self):
+        goals = [{"id": 1, "title": "Improve planner reliability", "description": "", "status": "active"}]
+        priorities = recommend_research_priorities(goals, [], [])
+        result = build_research_orchestration(goals, [], priorities)
+        self.assertEqual(result["method"], "deterministic_human_gated_research_cycle_v1")
+        self.assertEqual(result["sample"]["cycle_draft_count"], 1)
+        cycle = result["cycles"][0]
+        self.assertIn("baseline", cycle["research_question"].lower())
+        self.assertTrue(cycle["approval_required"])
+        self.assertFalse(cycle["automatic_action"])
+        self.assertFalse(cycle["execution_ready"])
+        self.assertTrue(result["safety"]["read_only"])
+        self.assertFalse(result["safety"]["model_inference"])
+        self.assertFalse(result["safety"]["experiment_execution"])
 
     def test_empty_history_is_safe_and_read_only(self):
         result = analyze_research_history([], [], [])

@@ -61,10 +61,25 @@ async function loadResearch() {
     goalsTarget.querySelectorAll('[data-goal-status]').forEach(select=>select.addEventListener('change',async()=>{const goal=state.researchGoals.find(g=>g.id===Number(select.dataset.goalStatus));try{await api(`/api/research/goals/${goal.id}/status`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:select.value,expected_updated_at:goal.updated_at})});notice('Research goal status updated.');await loadResearch();}catch(error){notice('Goal update failed: '+error.message);await loadResearch();}}));
     experimentsTarget.querySelectorAll('[data-experiment-update]').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const item=state.researchExperiments.find(x=>x.id===Number(form.dataset.experimentUpdate));try{await api(`/api/research/experiments/${item.id}/status`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:form.querySelector('[data-experiment-status]').value,outcome:form.querySelector('[data-experiment-outcome]').value,notes:form.querySelector('[data-experiment-notes]').value,expected_updated_at:item.updated_at})});notice('Experiment record updated.');await loadResearch();}catch(error){notice('Experiment update failed: '+error.message);}}));
     experimentsTarget.querySelectorAll('[data-evidence-link]').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();const reportId=form.querySelector('[data-evidence-report]').value;const caseIds=form.querySelector('[data-evidence-cases]').value.split(',').map(v=>v.trim()).filter(Boolean);try{await api(`/api/research/experiments/${form.dataset.evidenceLink}/evidence`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({report_id:reportId,case_ids:caseIds,note:form.querySelector('[data-evidence-note]').value})});notice('Evaluation evidence linked to the experiment.');await loadResearch();}catch(error){notice('Could not link evidence: '+error.message);}}));
+  await loadResearchOrchestration();
   await loadResearchPriorities();
   await loadResearchImprovement();
   } catch(error) { goalsTarget.innerHTML=`<div class="empty-state">${escapeHTML(error.message)}</div>`; experimentsTarget.innerHTML=''; }
 }
+async function loadResearchOrchestration() {
+  const target=$('#research-orchestration'); if(!target)return;
+  target.innerHTML='<div class="empty-state">Preparing human-reviewed research cycle drafts…</div>';
+  try {
+    const data=await api('/api/research/orchestration');
+    const sample=data.sample||{};
+    const summary=`<div class="metric-grid"><div class="metric"><strong>${sample.goal_count||0}</strong><small>Goals inspected</small></div><div class="metric"><strong>${sample.experiment_count||0}</strong><small>Experiments inspected</small></div><div class="metric"><strong>${sample.cycle_draft_count||0}</strong><small>Cycle drafts</small></div></div>`;
+    const rows=(data.cycles||[]).map(c=>`<article class="research-card"><div class="research-card-head"><div><h3>${escapeHTML(c.trigger)}</h3><p><strong>Goal #${c.goal.id}</strong> · ${escapeHTML(c.goal.title)}</p></div><span class="status-pill">${escapeHTML(c.priority.label.toUpperCase())} · ${c.priority.score}/100</span></div><p><strong>Hypothesis draft</strong><br>${escapeHTML(c.hypothesis_draft)}</p><p><strong>Research question</strong><br>${escapeHTML(c.research_question)}</p><p><strong>Proposed experiment design</strong></p><ol>${c.experiment_design.map(x=>`<li>${escapeHTML(x)}</li>`).join('')}</ol><p><strong>Evaluation criteria</strong></p><ul>${c.evaluation_criteria.map(x=>`<li>${escapeHTML(x)}</li>`).join('')}</ul><p class="result-meta">Related experiments: ${c.related_experiment_ids.length?c.related_experiment_ids.map(x=>'#'+x).join(', '):'none'} · Evidence refs: ${c.evidence_refs.length?c.evidence_refs.map(x=>escapeHTML(x.report_id||'unavailable')).join(', '):'none'}</p><p><strong>Next decision</strong><br>${escapeHTML(c.next_decision)}</p><span class="tag">Review required · Not registered · Not executed</span></article>`).join('');
+    const flow=`<article class="research-card"><h3>Human-controlled research cycle</h3><ol>${(data.workflow||[]).map(x=>`<li>${escapeHTML(x)}</li>`).join('')}</ol><p class="result-meta">Safety: read-only ${data.safety.read_only?'yes':'no'} · model inference ${data.safety.model_inference?'enabled':'off'} · experiment execution ${data.safety.experiment_execution?'enabled':'off'} · record mutation ${data.safety.research_record_mutation?'enabled':'off'}</p></article>`;
+    target.innerHTML=summary+(rows||'<div class="empty-state">No cycle drafts yet. Create an active research goal to begin.</div>')+flow+`<p class="result-meta">${(data.limitations||[]).map(escapeHTML).join(' ')}</p>`;
+  } catch(error) { target.innerHTML=`<div class="empty-state">${escapeHTML(error.message)}</div>`; }
+}
+$('#refresh-research-orchestration')?.addEventListener('click',loadResearchOrchestration);
+
 async function loadResearchPriorities() {
   const target=$('#research-priorities');
   if(!target)return;

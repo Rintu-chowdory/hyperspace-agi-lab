@@ -131,3 +131,7 @@ The local dashboard now presents deterministic advisory priorities through `GET 
 ### Stage 13A — Research history insights
 
 The local dashboard API now exposes a read-only descriptive history endpoint at `GET /api/research/insights`. It aggregates goal/experiment coverage, status counts, recurring diagnostic flags, and repeated lexical terms in manually entered outcomes. These are descriptive signals only, not semantic judgments, causal findings, or measures of model intelligence. See [`docs/STAGE13_RESULTS.md`](docs/STAGE13_RESULTS.md).
+
+## Stage 14A — Human-gated research orchestration
+
+The local dashboard assembles deterministic, read-only research-cycle drafts from recorded goals and explainable priorities. No inference, registration, record mutation, or evaluation execution occurs. See `docs/STAGE14_RESULTS.md`.
