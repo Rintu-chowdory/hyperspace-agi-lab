@@ -132,6 +132,7 @@ Research goals and experiment metadata are stored in the same private SQLite dat
 
 | Method | Route | Purpose |
 | --- | --- | --- |
+| GET | /api/research/insights | Read-only descriptive aggregates across the latest 100 goals and experiments, including recurring diagnostic flags and outcome terms |
 | GET | /api/research/goals?limit=&offset= | List research goals |
 | POST | /api/research/goals | Create a goal with title and optional description |
 | PUT | /api/research/goals/{id}/status | Update a goal status with an optimistic concurrency token |
@@ -193,3 +194,8 @@ The dashboard separately asks for confirmation before registering a suggestion. 
 ## Research progress reports (Stage 12D)
 
 Stage 12D adds no API endpoint and no server-side storage. The dashboard builds the report in the browser from the existing goal, experiment, evidence, evaluation-summary, and browser-local review data. Human reviews are matched to evidence using exact report and case IDs. The Markdown export is created locally in the browser. Review scores and notes are not transmitted to the API. Repeated note terms are lexical counts only, not sentiment or semantic analysis.
+
+
+### Research history insights (Stage 13A)
+
+`GET /api/research/insights` accepts no query parameters. It aggregates up to the latest 100 goals and 100 experiments, reports status and coverage counts, and summarizes repeated diagnostic flags across available linked evaluation reports. It also lists repeated lexical terms in manually entered outcomes. The response includes sample sizes and explicit interpretation limits. Missing report files are counted as unavailable evidence links. This endpoint is deterministic and read-only: it does not call a model, create recommendations, change research records, or execute experiments. Repeated terms are not sentiment or semantic analysis; flags are not reasoning-quality measures.

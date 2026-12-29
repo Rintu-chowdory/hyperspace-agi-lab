@@ -105,6 +105,24 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 404)
         self.assertEqual(body["error"]["code"], "not_found")
 
+    def test_research_insights_endpoint_is_read_only_and_validates_query(self):
+        status, _, goal = self.request("POST", "/api/research/goals",
+            json.dumps({"title": "Insight API goal"}).encode(), {"Content-Type": "application/json"})
+        self.assertEqual(status, 201)
+        status, _, experiment = self.request("POST", "/api/research/experiments",
+            json.dumps({"goal_id": goal["id"], "title": "Baseline", "hypothesis": "Baseline is repeatable"}).encode(),
+            {"Content-Type": "application/json"})
+        self.assertEqual(status, 201)
+        status, result = self.get_json("/api/research/insights")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["method"], "descriptive_research_history_v1")
+        self.assertEqual(result["sample"]["experiment_count"], 1)
+        self.assertEqual(result["coverage"]["experiments_without_evidence_link"], 1)
+        self.assertEqual(self.get_json("/api/research/experiments?goal_id=" + str(goal["id"]))[1]["count"], 1)
+        status, _, body = self.request("GET", "/api/research/insights?limit=1")
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "invalid_query")
+
     def test_health_and_status(self):
         status, health = self.get_json("/health")
         self.assertEqual(status, 200)

@@ -187,3 +187,18 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 ### Planned follow-up stages
 - [x] Stage 12C — Memory-informed experiment suggestions with visible evidence and user approval; no automatic execution.
 - [x] Stage 12D — Human feedback analysis and progress reporting with sample counts and clear heuristic limitations.
+
+
+## Stage 13 — Research Intelligence & Adaptive Learning
+
+### Stage 13A — Descriptive historical pattern analysis (implemented)
+- [x] Add a deterministic, read-only analysis module for explicitly recorded research history.
+- [x] Aggregate goal and experiment counts, status distribution, evidence availability, and record-coverage gaps with visible sample counts.
+- [x] Surface recurring diagnostic flags across available linked evaluation evidence.
+- [x] Surface repeated lexical terms in manually entered experiment outcomes, clearly labeled as lexical co-occurrences rather than semantic findings.
+- [x] Add a bounded local API endpoint with strict no-query contract and regression coverage.
+- [x] Document interpretation limits: user-entered metadata is unverified; runtime flags are not reasoning quality; no causal conclusions.
+
+### Planned Stage 13 follow-up
+- [ ] Stage 13B — Explainable, advisory research-priority recommendations with evidence traceability and explicit human approval.
+- [ ] Stage 13C — Historical comparison of repeated weaknesses across comparable cases/runs, with sample-size and comparability warnings.
