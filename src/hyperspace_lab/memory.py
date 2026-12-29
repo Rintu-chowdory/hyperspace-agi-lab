@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
@@ -218,6 +219,66 @@ class MemoryStore:
                 (pattern, pattern, limit),
             ).fetchall()
         return [self._entry(row) for row in rows]
+
+    def search_diagnostics(self, query: str, limit: int = DEFAULT_LIST_LIMIT) -> list[dict[str, object]]:
+        """Return deterministic, explainable lexical matches without prompt injection.
+
+        Scores are heuristic relevance points, not probabilities or semantic
+        similarity. Content phrase matches are weighted above token coverage;
+        tag-token matches contribute a smaller, separately visible component.
+        """
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("Search query must be a non-empty string.")
+        if len(query) > 120:
+            raise ValueError("Search query must be at most 120 characters.")
+        self._validate_pagination(limit, 0)
+        clean_query = query.strip().casefold()
+        terms = list(dict.fromkeys(re.findall(r"\w+", clean_query, flags=re.UNICODE)))
+        if not terms:
+            raise ValueError("Search query must contain at least one letter or number.")
+        with self._connection() as connection:
+            rows = connection.execute("SELECT * FROM memories").fetchall()
+        matches: list[dict[str, object]] = []
+        for row in rows:
+            entry = self._entry(row)
+            content = entry.content.casefold()
+            tags_text = " ".join(entry.tags).casefold()
+            content_words = set(re.findall(r"\w+", content, flags=re.UNICODE))
+            tag_words = set(re.findall(r"\w+", tags_text, flags=re.UNICODE))
+            content_terms = [term for term in terms if term in content_words]
+            tag_terms = [term for term in terms if term in tag_words]
+            phrase_match = clean_query in content
+            if not phrase_match and not content_terms and not tag_terms:
+                continue
+            content_coverage = len(content_terms) / len(terms)
+            tag_coverage = len(tag_terms) / len(terms)
+            phrase_points = 100 if phrase_match else 0
+            content_points = round(50 * content_coverage)
+            tag_points = round(30 * tag_coverage)
+            fields = []
+            if phrase_match or content_terms:
+                fields.append("content")
+            if tag_terms:
+                fields.append("tags")
+            matches.append({
+                "memory": entry.to_dict(),
+                "relevance_score": phrase_points + content_points + tag_points,
+                "score_components": {
+                    "exact_phrase_content": phrase_points,
+                    "content_term_coverage": content_points,
+                    "tag_term_coverage": tag_points,
+                },
+                "matched_fields": fields,
+                "matched_terms": list(dict.fromkeys(content_terms + tag_terms)),
+                "query_terms": terms,
+                "content_coverage": round(content_coverage, 3),
+                "tag_coverage": round(tag_coverage, 3),
+            })
+        matches.sort(key=lambda item: (
+            -int(item["relevance_score"]),
+            -int(item["memory"]["id"]),
+        ))
+        return matches[:limit]
 
     def update(
         self, memory_id: int, content: str, tags: Sequence[str] | None = None,

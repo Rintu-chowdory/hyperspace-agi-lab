@@ -137,7 +137,7 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Add a portable, validated export/import format for browser-local human review annotations; preserve original evaluation reports.
 - [x] Add bounded browser-local review score history and include it in portable review exports.
 - [x] Add cross-run/model human-review comparisons with explicit sample counts and clear structural-vs-human-review distinctions.
-- [ ] Improve memory retrieval diagnostics while keeping memory injection explicit and user-selected.
+- [x] Add explainable lexical memory retrieval diagnostics, relevance ranking, match-field/term coverage, and explicit non-injection metadata.
 
 
 ### Stage 11B — Dashboard editing and review portability (implemented)
@@ -155,3 +155,12 @@ The one permitted `llama3.2:latest` benchmark attempt failed at the 120-second l
 - [x] Compare human scores per run and grouped by model with visible sample counts and interpretation caveats.
 - [x] Keep subjective review annotations separate from structural/runtime evaluation metrics and private from the public site.
 - [x] Run full tests, static checks, live API health check, and headless browser dashboard-load check; record limitations in `docs/STAGE11_RESULTS.md`.
+
+
+### Stage 11D — Explainable memory retrieval diagnostics (implemented)
+- [x] Preserve the existing substring search endpoint and add a separate ranked diagnostics endpoint.
+- [x] Rank exact content phrases, content-token coverage, and tag-token coverage with visible score components.
+- [x] Show matched fields, matched terms, and content/tag coverage in the local dashboard.
+- [x] Add a CLI explain command for inspecting ranked matches without using the dashboard.
+- [x] Explicitly mark search responses as non-injecting; planner memory context remains limited to manually selected memory IDs.
+- [x] Add regression coverage for ranking, Unicode-aware casefolding, validation, API response shape, and no-injection behavior.

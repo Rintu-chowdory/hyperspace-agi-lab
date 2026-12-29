@@ -16,13 +16,13 @@ A local-first research project exploring practical building blocks of general-pu
 ## Implemented components
 
 1. **Inference adapter** — bounded requests to an explicitly local Ollama endpoint.
-2. **Persistent memory** — SQLite storage with explicit save, search, list, inspect, export, and delete commands.
+2. **Persistent memory** — SQLite storage with explicit save, search, explainable ranked retrieval, list, inspect, version history, restore, export, and delete commands.
 3. **Explicit memory context** — selected memory IDs can be included in one inference request; nothing is loaded automatically.
 4. **Read-only planner** — asks the local model for a bounded, validated JSON plan; proposals are never executed.
 5. **Research evaluation runner** — sequential, opt-in local runs with latency/resource metadata, human-review scoring fields, and transparent exact-phrase requirement checks.
 6. **Safety layer** — refuses public model endpoints and keeps model-generated content out of command execution.
 7. **Local HTTP API** — loopback-only health/status, read-only memory access, redacted evaluation history, and validated proposal-only planner requests.
-8. **Research dashboard (Stage 9)** — a responsive, same-origin local web console for runtime health, planner proposals, redacted evaluation metrics, and explicitly selected memory context.
+8. **Research dashboard (Stages 9–11)** — a responsive, same-origin local web console for runtime health, planner proposals, redacted evaluation metrics, memory editing/version history, and explainable search diagnostics.
 
 ## Current status
 
@@ -32,7 +32,7 @@ A local-first research project exploring practical building blocks of general-pu
 - **Evaluation history and experiment metrics** — browse redacted reports, case status, elapsed time, requirement-check signals, and compare recent structural outcomes with lightweight charts.
 - **Human review workflow** — assign a 0–10 quality score and add notes for each evaluation case. These annotations stay in browser storage on that device and do not alter source reports or sync to other devices.
 - **Planner interface** — submit a goal to the local planner, choose model/output limits, add requirements, and explicitly select saved memory IDs. Results are proposals only.
-- **Memory browser and search** — view and search saved local memories and tags; the dashboard is read-only and cannot edit or delete memory.
+- **Memory browser and search** — view, edit, and restore local memory versions; ranked searches show heuristic relevance points, matched fields/terms, and content/tag coverage.
 - **Model and inference information** — select the configured local model and inspect the inference duration returned by a planner request.
 - **Human-control boundary** — clear indication that no plan is executed by the dashboard.
 - **Local privacy and security** — same-origin API calls, no analytics or third-party assets, restrictive content-security policy, and loopback-only serving.
@@ -80,9 +80,10 @@ Omit --case to run the full set sequentially. Reports are written under experime
     PYTHONPATH=src python3 -m hyperspace_lab.memory_cli save "Research goal: local-first cognitive AI." --tags research,goal
     PYTHONPATH=src python3 -m hyperspace_lab.memory_cli list
     PYTHONPATH=src python3 -m hyperspace_lab.memory_cli search "local-first"
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli explain "local-first research"
     PYTHONPATH=src python3 -m hyperspace_lab.memory_cli export --output ./memory-export.json
 
-Memory databases and exported files are owner-only where POSIX permissions are supported, but are not encrypted. Do not store credentials or highly sensitive information. See docs/LOCAL_SETUP.md for all memory operations and endpoint restrictions. The default SQLite database is outside this repository under the current user's local application data directory.
+Memory databases and exported files are owner-only where POSIX permissions are supported, but are not encrypted. Do not store credentials or highly sensitive information. The explain command shows lexical score components; these are not semantic similarity or probabilities. See docs/LOCAL_SETUP.md for all memory operations and endpoint restrictions. The default SQLite database is outside this repository under the current user's local application data directory.
 
 ## Upstream research
 
@@ -113,7 +114,7 @@ Stage 8C hardens the local API with structured JSON errors, strict request valid
 
 ## Dashboard roadmap
 
-The dashboard feature set is being developed in stages. The current local release includes the overview, proposal-only planner, evaluation history, memory browser/search, model selection, and runtime status. Planned follow-up work includes richer experiment comparisons, server-backed optional review export, improved accessibility and interaction tests, and a deployment-ready frontend/API architecture. Any hosted frontend must keep private memory and local inference endpoints off the public internet.
+The dashboard feature set is being developed in stages. The current local release includes the overview, proposal-only planner, evaluation history and comparisons, browser-local human review history, memory editing/version restore, and explainable lexical memory search. The local dashboard and API remain loopback-only. Any hosted frontend must keep private memory and local inference endpoints off the public internet.
 
 ## Public website and deployment boundary
 

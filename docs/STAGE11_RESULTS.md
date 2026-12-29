@@ -86,3 +86,31 @@ The current dashboard still displays memories read-only; edit/history controls a
 
 - Interactive browser acceptance of save/import/export flows across separate browser profiles remains a manual follow-up.
 - More rigorous cross-run comparisons require consistent case sets and review coverage; the current UI surfaces sample counts and avoids claims of statistical significance.
+
+
+# Stage 11D — Explainable memory retrieval diagnostics
+
+**Status:** Implemented; automated tests and static checks passed.
+
+## Delivered
+
+- Preserved the existing /api/memories?q=... substring search and its newest-first ordering for compatibility.
+- Added GET /api/memories/search?q=...&limit=..., a separate deterministic lexical ranking endpoint.
+- Ranking components are explicit: +100 for an exact case-folded query phrase in content, up to +50 for query-token coverage in content, and up to +30 for query-token coverage in tags. Ties are ordered by descending memory ID.
+- API responses include score components, matched fields, matched terms, query terms, content/tag coverage, the ranking version, and memory_injection: false.
+- The local dashboard displays relevance points, matched fields/terms, and coverage alongside each ranked result.
+- Added a CLI explain command to inspect ranking diagnostics from the terminal.
+
+## Interpretation and boundaries
+
+- These are transparent lexical heuristics, not probabilities, embeddings, semantic similarity, or evidence that a memory is factually relevant.
+- Search diagnostics only read and rank stored memories. They do not alter memory records, generate prompts, or inject memory into planner context.
+- Planner context continues to use only memory IDs explicitly selected by the user.
+- The existing simple search endpoint remains available and unchanged.
+
+## Validation
+
+- Full regression suite: 82/82 tests passed.
+- JavaScript syntax, Python compilation, and git diff --check: passed.
+- Added API validation tests for missing, punctuation-only, duplicate, unknown, and out-of-range query parameters.
+- No model inference was run.

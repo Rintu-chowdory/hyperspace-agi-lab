@@ -34,6 +34,10 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("query")
     search.add_argument("--limit", type=int, default=20)
 
+    explain = commands.add_parser("explain", help="Show ranked memory matches and lexical score components.")
+    explain.add_argument("query")
+    explain.add_argument("--limit", type=int, default=20)
+
     show = commands.add_parser("show", help="Inspect one memory by ID.")
     show.add_argument("memory_id", type=int)
 
@@ -83,6 +87,19 @@ def main(argv: list[str] | None = None) -> int:
             _print_entries(store.list_entries(args.limit, args.offset))
         elif args.command == "search":
             _print_entries(store.search(args.query, args.limit))
+        elif args.command == "explain":
+            results = store.search_diagnostics(args.query, args.limit)
+            for result in results:
+                memory = result["memory"]
+                print(f"Memory #{memory['id']} · {result['relevance_score']} relevance points")
+                print("Matched fields: " + ", ".join(result["matched_fields"]))
+                print("Matched terms: " + ", ".join(result["matched_terms"]))
+                print("Score components: " + json.dumps(result["score_components"], sort_keys=True))
+                print(memory["content"])
+                print("-" * 60)
+            if not results:
+                print("No matching memories found.")
+            print("Scores are lexical heuristics, not semantic similarity or probabilities.")
         elif args.command == "show":
             entry = store.get(args.memory_id)
             if entry is None:

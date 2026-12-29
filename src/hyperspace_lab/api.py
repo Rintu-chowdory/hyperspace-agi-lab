@@ -217,6 +217,30 @@ def make_handler(
                     "planner_execution": False,
                 })
                 return
+            if parsed.path == "/api/memories/search":
+                params = parse_qs(parsed.query, keep_blank_values=True)
+                try:
+                    if set(params) - {"q", "limit"} or any(len(values) != 1 for values in params.values()):
+                        raise ValueError("Only one q and one limit query parameter are supported.")
+                    query = params.get("q", [""])[0]
+                    if not query:
+                        raise ValueError("A non-empty q search parameter is required.")
+                    limit = int(params.get("limit", ["50"])[0])
+                    if not 1 <= limit <= 100:
+                        raise ValueError("limit must be between 1 and 100.")
+                    if len(query) > MAX_SEARCH_CHARS:
+                        raise ValueError("Search query is too long.")
+                    results = store.search_diagnostics(query, limit=limit)
+                except ValueError as exc:
+                    self._error(400, "invalid_query", str(exc))
+                    return
+                self._send(200, {
+                    "query": query, "items": results, "count": len(results),
+                    "ranking": "lexical_heuristic_v1",
+                    "score_note": "Heuristic relevance points, not probabilities or semantic similarity.",
+                    "memory_injection": False,
+                })
+                return
             if parsed.path == "/api/memories":
                 params = parse_qs(parsed.query, keep_blank_values=True)
                 try:

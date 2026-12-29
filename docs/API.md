@@ -17,7 +17,8 @@ Stop with Ctrl+C. The server is foreground-only and does not install or enable a
 | GET | /health | Liveness response |
 | GET | /api/status | Project/API status and safety mode |
 | GET | /api/memories?limit=50&offset=0 | Read a bounded page of saved memories |
-| GET | /api/memories?q=term&limit=50 | Search saved memory content and tags |
+| GET | /api/memories?q=term&limit=50 | Search saved memory content and tags (substring, newest first) |
+| GET | /api/memories/search?q=term&limit=50 | Ranked lexical search with explainable score components; never injects memory |
 | GET | /api/memories/{id} | Read one saved memory |
 | GET | /api/memories/{id}/history?limit=50 | Read prior versions of one memory |
 | PUT | /api/memories/{id} | Update one memory and preserve its previous version |
@@ -114,3 +115,12 @@ Example update (use the current `updated_at` value from the memory GET response)
 ## Memory restore (Stage 11B)
 
 `POST /api/memories/{id}/restore` accepts exactly `revision_id` and `expected_updated_at`. The selected revision must belong to that memory. The current state is appended to revision history before the selected snapshot becomes current. A stale concurrency token returns HTTP 409. Restores are reversible because the displaced current state is retained as a new revision.
+
+
+## Explainable memory search (Stage 11D)
+
+Example:
+
+    curl 'http://127.0.0.1:8766/api/memories/search?q=local-first&limit=20'
+
+The response contains the memory entry, relevance_score, score_components, matched_fields, matched_terms, query_terms, content_coverage, and tag_coverage. Ranking version is lexical_heuristic_v1. Scoring adds 100 points for an exact case-folded query phrase in content, up to 50 points for content-token coverage, and up to 30 points for tag-token coverage. Ties are ordered by descending memory ID. These heuristic points are not probabilities or semantic similarity. The response includes memory_injection=false; this endpoint is read-only and does not change planner behavior. Planner context remains restricted to memory IDs explicitly selected by the user.

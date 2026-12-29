@@ -45,6 +45,7 @@ Examples:
     PYTHONPATH=src python3 -m hyperspace_lab.memory_cli save "Research goal: local-first cognitive AI." --tags research,goal
     PYTHONPATH=src python3 -m hyperspace_lab.memory_cli list
     PYTHONPATH=src python3 -m hyperspace_lab.memory_cli search "local-first"
+    PYTHONPATH=src python3 -m hyperspace_lab.memory_cli explain "local-first research"
     PYTHONPATH=src python3 -m hyperspace_lab.memory_cli show 1
     PYTHONPATH=src python3 -m hyperspace_lab.memory_cli export --output ./memory-export.json
     PYTHONPATH=src python3 -m hyperspace_lab.memory_cli delete 1
@@ -93,3 +94,8 @@ Inspect previous versions:
     PYTHONPATH=src python3 -m hyperspace_lab.memory_cli history 1
 
 The HTTP dashboard API also exposes `GET /api/memories/{id}/history` and `PUT /api/memories/{id}`. Updates use the `updated_at` value as an optimistic concurrency token. All revisions remain in the private SQLite database outside Git.
+
+
+## Explainable memory retrieval (Stage 11D)
+
+Use the CLI explain command or search in the local dashboard to inspect ranked matches. The diagnostic rank is a transparent lexical heuristic: +100 for an exact case-folded phrase in content, up to +50 for content token coverage, and up to +30 for tag token coverage. Matched terms and score components are shown. These points are not probabilities, embeddings, or semantic similarity. The diagnostic search is read-only and never injects memory into a prompt; planner context still requires explicit memory ID selection.

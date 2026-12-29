@@ -36,6 +36,30 @@ class MemoryStoreTests(unittest.TestCase):
         self.assertEqual(len(self.store.search("100%")), 1)
         self.assertEqual(self.store.search("100_"), [])
 
+    def test_search_diagnostics_ranks_exact_content_phrase_above_tag_only(self):
+        tag_only = self.store.save("A note about experiments.", ["local-first"])
+        exact = self.store.save("The local-first research project uses SQLite.")
+        results = self.store.search_diagnostics("local-first")
+        self.assertEqual(results[0]["memory"]["id"], exact.id)
+        self.assertGreater(results[0]["relevance_score"], results[1]["relevance_score"])
+        self.assertIn("content", results[0]["matched_fields"])
+        self.assertIn("tags", results[1]["matched_fields"])
+        self.assertEqual(results[0]["score_components"]["exact_phrase_content"], 100)
+        self.assertEqual(results[1]["memory"]["id"], tag_only.id)
+
+    def test_search_diagnostics_is_casefolded_and_reports_term_coverage(self):
+        self.store.save("Kubernetes deployment with local monitoring.", ["DevOps"])
+        result = self.store.search_diagnostics("KUBERNETES monitoring")
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["matched_terms"], ["kubernetes", "monitoring"])
+        self.assertEqual(result[0]["content_coverage"], 1.0)
+
+    def test_search_diagnostics_rejects_empty_or_punctuation_only_query(self):
+        with self.assertRaises(ValueError):
+            self.store.search_diagnostics("   ")
+        with self.assertRaises(ValueError):
+            self.store.search_diagnostics("!!!")
+
     def test_list_pagination_and_newest_order(self):
         first = self.store.save("first entry")
         second = self.store.save("second entry")

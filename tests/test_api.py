@@ -121,6 +121,25 @@ class APITests(unittest.TestCase):
         self.assertEqual(entry["content"], "Explicit test memory")
         self.assertEqual(len(self.store.list_entries()), 1)
 
+    def test_explainable_memory_search_returns_ranked_diagnostics_without_injection(self):
+        self.store.save("Local-first research architecture", ["architecture"])
+        status, result = self.get_json("/api/memories/search?q=local-first")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["ranking"], "lexical_heuristic_v1")
+        self.assertFalse(result["memory_injection"])
+        self.assertGreaterEqual(result["count"], 1)
+        self.assertEqual(result["items"][0]["score_components"]["exact_phrase_content"], 100)
+        self.assertIn("memory", result["items"][0])
+
+    def test_explainable_memory_search_rejects_bad_query_parameters(self):
+        for path in ("/api/memories/search", "/api/memories/search?q=%21%21%21",
+                     "/api/memories/search?q=test&q=again",
+                     "/api/memories/search?q=test&unknown=1",
+                     "/api/memories/search?q=test&limit=101"):
+            status, _, body = self.request("GET", path)
+            self.assertEqual(status, 400, path)
+            self.assertEqual(body["error"]["code"], "invalid_query")
+
     def test_memory_update_and_revision_history(self):
         status, _, updated = self.request("PUT", f"/api/memories/{self.memory.id}",
             json.dumps({"content": "Updated through API", "tags": ["api"], "expected_updated_at": self.memory.updated_at}).encode(),
